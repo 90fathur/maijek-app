@@ -204,9 +204,10 @@ class FoodController extends GetxController {
         }
       } catch (_) {}
 
-      // Ambil Menu Baru Terupload untuk tampilan MaiFood
+      // Ambil Menu Baru Terupload untuk tampilan MaiFood (prioritaskan resto terdekat)
       try {
-        final newRes = await ApiClient.get('/user/food/latest-menus?limit=15');
+        final newQuery = query.isNotEmpty ? '$query&limit=15' : '?limit=15';
+        final newRes = await ApiClient.get('/user/food/latest-menus$newQuery');
         if (newRes.statusCode == 200) {
           final data = (json.decode(newRes.body)['data'] ?? []) as List;
           newMenus.value = data;
