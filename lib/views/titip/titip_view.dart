@@ -206,6 +206,7 @@ class _TitipViewState extends State<TitipView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       body: Stack(
         children: [
           // 1. Map Layer
@@ -384,6 +385,7 @@ class _TitipViewState extends State<TitipView> {
   Widget _buildBackButton() {
     return InkWell(
       onTap: () {
+        FocusScope.of(context).unfocus();
         if (_step == 4) {
           // Dari checkout kembali ke penentuan titik antar
           orderController.removeDropoffMarker();
@@ -497,6 +499,9 @@ class _TitipViewState extends State<TitipView> {
 
   Widget _buildStep1WhatToBuy() {
     return Container(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.88,
+      ),
       padding: EdgeInsets.only(
         left: 20,
         right: 20,
@@ -667,6 +672,7 @@ class _TitipViewState extends State<TitipView> {
 
                   orderController.itemDescription.value = desc;
                   orderController.titipItemPrice.value = price;
+                  FocusScope.of(context).unfocus();
 
                   setState(() {
                     _step = 2;
@@ -701,16 +707,21 @@ class _TitipViewState extends State<TitipView> {
 
   Widget _buildStep2WhereToBuy() {
     return Container(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.85,
+      ),
       padding: const EdgeInsets.all(20),
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 20, offset: Offset(0, -5))],
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+      child: SingleChildScrollView(
+        physics: const ClampingScrollPhysics(),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
           _buildStepIndicator(2),
           Row(
             children: [
@@ -884,11 +895,15 @@ class _TitipViewState extends State<TitipView> {
           ),
         ],
       ),
-    );
-  }
+    ),
+  );
+}
 
   Widget _buildStep3WhereToDeliver() {
     return Container(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.88,
+      ),
       padding: EdgeInsets.only(
         left: 20,
         right: 20,
@@ -1015,6 +1030,7 @@ class _TitipViewState extends State<TitipView> {
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: () async {
+                  FocusScope.of(context).unfocus();
                   if (orderController.dropoffLocation.value.latitude == 0) {
                     if (_currentMapCenter != null) {
                       orderController.dropoffLocation.value = _currentMapCenter!;
@@ -1069,16 +1085,21 @@ class _TitipViewState extends State<TitipView> {
 
   Widget _buildPriceSheet() {
     return Container(
-      padding: const EdgeInsets.all(24),
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.85,
+      ),
+      padding: const EdgeInsets.only(left: 20, right: 20, top: 20, bottom: 20),
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 20, offset: Offset(0, -5))],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
+      child: SingleChildScrollView(
+        physics: const ClampingScrollPhysics(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
           // Route Summary Card with "Ubah Titik"
           Container(
             margin: const EdgeInsets.only(bottom: 14),
@@ -1616,8 +1637,9 @@ class _TitipViewState extends State<TitipView> {
           )
         ],
       ),
-    );
-  }
+    ),
+  );
+}
 
   Widget _buildVehicleOption(String type, String name, IconData icon, String capacityDesc) {
     bool isSelected = orderController.selectedVehicle.value == type;
