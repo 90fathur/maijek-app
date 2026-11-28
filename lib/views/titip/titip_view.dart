@@ -30,6 +30,12 @@ class _TitipViewState extends State<TitipView> {
   String _storeNameFromDb = '';
   bool _isGeocodingAddress = false;
 
+  // Step Wizard: 1 = Mau Pesan Apa?, 2 = Beli di Mana?, 3 = Diantar ke Mana?, 4 = Ringkasan & Cari Driver
+  int _step = 1;
+  final TextEditingController _itemDescController = TextEditingController();
+  final TextEditingController _itemPriceController = TextEditingController();
+  final TextEditingController _placeDetailController = TextEditingController();
+
   @override
   void initState() {
     super.initState();
@@ -39,11 +45,20 @@ class _TitipViewState extends State<TitipView> {
     orderController.selectedVehicle.value = 'mai_titip_motor';
     orderController.fetchSettings(); // Tarik tarif jastip & sistem terbaru dari server
     authController.fetchProfile(); // Refresh saldo
+
+    _itemDescController.text = orderController.itemDescription.value;
+    if (orderController.titipItemPrice.value > 0) {
+      _itemPriceController.text = orderController.titipItemPrice.value.toInt().toString();
+    }
+    _placeDetailController.text = orderController.notes.value;
   }
 
   @override
   void dispose() {
     _isMapDragging.dispose();
+    _itemDescController.dispose();
+    _itemPriceController.dispose();
+    _placeDetailController.dispose();
     super.dispose();
   }
 
@@ -216,14 +231,13 @@ class _TitipViewState extends State<TitipView> {
               polylines: Set<Polyline>.of(orderController.polylines.values),
             )),
 
-          // 2. Center Marker (Floating Pin for Map Dragging)
+          // 2. Center Marker (Floating Pin for Map Dragging - Hanya muncul di Langkah 2 & 3)
           Obx(() {
-            final state = orderController.currentState.value;
-            if (state != OrderState.idle && state != OrderState.selectingDropoff) {
+            if (_step != 2 && _step != 3) {
               return const SizedBox.shrink();
             }
 
-            final bool isPickup = (state == OrderState.idle);
+            final bool isPickup = (_step == 2);
             final String title = isPickup
                 ? (_storeNameFromDb.isNotEmpty ? 'Toko: $_storeNameFromDb' : 'Titik Toko / Belanja')
                 : 'Titik Rumah / Pengantaran';
@@ -329,9 +343,9 @@ class _TitipViewState extends State<TitipView> {
 
           // 4. My Location FAB
           Positioned(
-            top: MediaQuery.of(context).padding.top + 80, // Moved to top right to avoid overlap
+            top: MediaQuery.of(context).padding.top + 80,
             right: 16,
-            child: Obx(() => orderController.currentState.value == OrderState.idle || orderController.currentState.value == OrderState.selectingDropoff
+            child: (_step == 2 || _step == 3)
               ? FloatingActionButton(
                   mini: true,
                   backgroundColor: Colors.white,
@@ -344,18 +358,21 @@ class _TitipViewState extends State<TitipView> {
                   },
                   child: const Icon(Icons.my_location, color: AppTheme.primaryBlue),
                 )
-              : const SizedBox.shrink()
-            ),
+              : const SizedBox.shrink(),
           ),
 
-          // 5. Dynamic Bottom Sheet
+          // 5. Dynamic Bottom Sheet (Alur Wizard 4 Langkah)
           Positioned(
             bottom: 0, left: 0, right: 0,
             child: Obx(() {
-              if (orderController.currentState.value == OrderState.ready) {
-                return _buildPriceSheet();
+              if (_step == 1) {
+                return _buildStep1WhatToBuy();
+              } else if (_step == 2) {
+                return _buildStep2WhereToBuy();
+              } else if (_step == 3) {
+                return _buildStep3WhereToDeliver();
               } else {
-                return _buildInstructionSheet();
+                return _buildPriceSheet();
               }
             }),
           ),
@@ -367,24 +384,35 @@ class _TitipViewState extends State<TitipView> {
   Widget _buildBackButton() {
     return InkWell(
       onTap: () {
-        if (orderController.currentState.value == OrderState.ready) {
+        if (_step == 4) {
           // Dari checkout kembali ke penentuan titik antar
           orderController.removeDropoffMarker();
           orderController.currentState.value = OrderState.selectingDropoff;
+          setState(() {
+            _step = 3;
+          });
           if (orderController.dropoffLocation.value.latitude != 0) {
             _currentMapCenter = orderController.dropoffLocation.value;
             mapController?.animateCamera(CameraUpdate.newLatLngZoom(orderController.dropoffLocation.value, 17));
           }
-        } else if (orderController.currentState.value == OrderState.selectingDropoff) {
+        } else if (_step == 3) {
           // Dari titik antar kembali ke penentuan titik toko
           orderController.removePickupMarker();
           orderController.currentState.value = OrderState.idle;
+          setState(() {
+            _step = 2;
+          });
           if (orderController.pickupLocation.value.latitude != 0) {
             _currentMapCenter = orderController.pickupLocation.value;
             mapController?.animateCamera(CameraUpdate.newLatLngZoom(orderController.pickupLocation.value, 17));
           }
+        } else if (_step == 2) {
+          // Dari titik toko kembali ke form belanjaan (Langkah 1)
+          setState(() {
+            _step = 1;
+          });
         } else {
-          Get.back(); // Back to Dashboard
+          Get.back(); // Kembali ke Dashboard
         }
       },
       child: Container(
@@ -395,11 +423,285 @@ class _TitipViewState extends State<TitipView> {
     );
   }
 
-  Widget _buildInstructionSheet() {
-    bool isPickup = orderController.currentState.value == OrderState.idle;
-    
+  Widget _buildStepIndicator(int currentStep) {
     return Container(
-      padding: const EdgeInsets.all(24),
+      margin: const EdgeInsets.only(bottom: 16),
+      child: Row(
+        children: [
+          _buildStepBadge(1, 'Belanjaan', currentStep >= 1, currentStep == 1),
+          Expanded(child: Container(height: 2, margin: const EdgeInsets.symmetric(horizontal: 4), color: currentStep >= 2 ? const Color(0xFF7E22CE) : Colors.grey.shade300)),
+          _buildStepBadge(2, 'Toko', currentStep >= 2, currentStep == 2),
+          Expanded(child: Container(height: 2, margin: const EdgeInsets.symmetric(horizontal: 4), color: currentStep >= 3 ? const Color(0xFF7E22CE) : Colors.grey.shade300)),
+          _buildStepBadge(3, 'Diantar', currentStep >= 3, currentStep == 3),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStepBadge(int stepNum, String title, bool isDoneOrCurrent, bool isCurrent) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 22,
+          height: 22,
+          decoration: BoxDecoration(
+            color: isCurrent ? const Color(0xFF7E22CE) : (isDoneOrCurrent ? Colors.green.shade600 : Colors.grey.shade300),
+            shape: BoxShape.circle,
+          ),
+          alignment: Alignment.center,
+          child: isDoneOrCurrent && !isCurrent
+              ? const Icon(Icons.check, size: 14, color: Colors.white)
+              : Text(
+                  '$stepNum',
+                  style: TextStyle(
+                    color: isCurrent ? Colors.white : Colors.grey.shade600,
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          title,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: isCurrent ? FontWeight.bold : FontWeight.w500,
+            color: isCurrent ? const Color(0xFF7E22CE) : (isDoneOrCurrent ? Colors.black87 : Colors.grey.shade500),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildInspirationChip(String label, String insertText) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: ActionChip(
+        avatar: null,
+        label: Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF7E22CE))),
+        backgroundColor: const Color(0xFFF3E8FF),
+        side: const BorderSide(color: Color(0xFFE9D5FF)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        onPressed: () {
+          if (_itemDescController.text.trim().isEmpty) {
+            _itemDescController.text = insertText;
+          } else {
+            _itemDescController.text = '${_itemDescController.text.trim()}\n• $insertText';
+          }
+          orderController.itemDescription.value = _itemDescController.text;
+        },
+      ),
+    );
+  }
+
+  Widget _buildStep1WhatToBuy() {
+    return Container(
+      padding: EdgeInsets.only(
+        left: 20,
+        right: 20,
+        top: 20,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+      ),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 20, offset: Offset(0, -5))],
+      ),
+      child: SingleChildScrollView(
+        physics: const ClampingScrollPhysics(),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildStepIndicator(1),
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF7E22CE).withValues(alpha: 0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.shopping_bag_outlined, color: Color(0xFF7E22CE), size: 22),
+                ),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Mau Dibelikan apa hari ini? 🛍️',
+                        style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold, color: AppTheme.textMain),
+                      ),
+                      SizedBox(height: 2),
+                      Text(
+                        'Tulis barang belanjaan, Driver Maijek siap belikan!',
+                        style: TextStyle(fontSize: 11.5, color: AppTheme.textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            // Quick Inspiration Chips
+            const Text(
+              'Contoh Cepat Belanja:',
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppTheme.textMuted),
+            ),
+            const SizedBox(height: 6),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              child: Row(
+                children: [
+                  _buildInspirationChip('🍱 Nasi Palekko', '1 porsi Nasi Palekko Bebek'),
+                  _buildInspirationChip('🍛 Nasi Padang', '1 bungkus Nasi Padang Rendang'),
+                  _buildInspirationChip('💊 Apotek / Obat', '1 strip Panadol Flu & Batuk'),
+                  _buildInspirationChip('🛒 Belanja Pasar', '1 ikat bayam, 1/2 kg tomat segar'),
+                  _buildInspirationChip('☕ Kopi / Minuman', '1 cup Kopi Susu Aren dingin'),
+                  _buildInspirationChip('🏪 Minimarket', '1 sabun mandi, 1 pasta gigi'),
+                  _buildInspirationChip('💧 Galon / Gas', '1 Galon Aqua isi ulang'),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            // Textarea Daftar Belanjaan
+            TextField(
+              controller: _itemDescController,
+              onChanged: (val) => orderController.itemDescription.value = val,
+              maxLines: 3,
+              style: const TextStyle(fontSize: 13),
+              decoration: InputDecoration(
+                labelText: 'Daftar Barang Belanjaan (Wajib)',
+                labelStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF7E22CE)),
+                hintText: 'Contoh:\n1. Nasi Palekko Bebek 1 porsi pedas\n2. Es Teh Manis 1 bungkus',
+                hintStyle: const TextStyle(fontSize: 11.5, color: Colors.grey),
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Color(0xFF7E22CE), width: 1.8),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            // Estimasi Biaya Belanja
+            TextField(
+              controller: _itemPriceController,
+              keyboardType: TextInputType.number,
+              onChanged: (val) {
+                orderController.titipItemPrice.value = double.tryParse(val.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+              },
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              decoration: InputDecoration(
+                labelText: 'Estimasi Biaya Belanja / Talangan (Wajib)',
+                labelStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF7E22CE)),
+                prefixText: 'Rp ',
+                hintText: 'Contoh: 35000',
+                hintStyle: const TextStyle(fontSize: 11.5, color: Colors.grey),
+                prefixIcon: const Icon(Icons.account_balance_wallet_outlined, size: 20, color: Color(0xFF7E22CE)),
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Color(0xFF7E22CE), width: 1.8),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            // Informasi Talangan
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF3E8FF),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFE9D5FF)),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.info_outline, color: Color(0xFF7E22CE), size: 16),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Driver menalangi uang belanja di toko terlebih dahulu. Pembeli mengganti biaya fisik belanja secara TUNAI ke Driver.',
+                      style: TextStyle(color: Color(0xFF581C87), fontSize: 11, fontWeight: FontWeight.w500),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            // Tombol Selanjutnya
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () {
+                  final desc = _itemDescController.text.trim();
+                  final priceText = _itemPriceController.text.replaceAll(RegExp(r'[^0-9]'), '');
+                  final price = double.tryParse(priceText) ?? 0;
+
+                  if (desc.isEmpty) {
+                    Get.snackbar(
+                      'Pesanan Belum Diisi',
+                      'Silakan tulis barang yang ingin dibelikan atau pilih dari contoh cepat.',
+                      snackPosition: SnackPosition.TOP,
+                      backgroundColor: Colors.orange.shade800,
+                      colorText: Colors.white,
+                    );
+                    return;
+                  }
+                  if (price <= 0) {
+                    Get.snackbar(
+                      'Estimasi Biaya Wajib',
+                      'Silakan masukkan estimasi harga barang untuk dana talangan Driver.',
+                      snackPosition: SnackPosition.TOP,
+                      backgroundColor: Colors.orange.shade800,
+                      colorText: Colors.white,
+                    );
+                    return;
+                  }
+
+                  orderController.itemDescription.value = desc;
+                  orderController.titipItemPrice.value = price;
+
+                  setState(() {
+                    _step = 2;
+                  });
+
+                  // Geser fokus peta ke toko bila sudah ada, atau GPS user
+                  LatLng target = orderController.pickupLocation.value.latitude != 0
+                      ? orderController.pickupLocation.value
+                      : (_userCurrentLatLng ?? const LatLng(-3.421586, 119.342158));
+                  _currentMapCenter = target;
+                  mapController?.animateCamera(CameraUpdate.newLatLngZoom(target, 17));
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF7E22CE),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  elevation: 2,
+                ),
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text('Lanjut: Pilih Tempat Beli ➔', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white)),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStep2WhereToBuy() {
+    return Container(
+      padding: const EdgeInsets.all(20),
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -409,41 +711,73 @@ class _TitipViewState extends State<TitipView> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          _buildStepIndicator(2),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                isPickup ? 'Tentukan Lokasi Toko / Belanja' : 'Tentukan Alamat Pengantaran', 
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.teal.shade50,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.storefront_rounded, color: Colors.teal.shade700, size: 22),
               ),
-              if (orderController.currentState.value == OrderState.calculating)
-                const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Beli di Mana? 🏪',
+                      style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold, color: AppTheme.textMain),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Geser pin di peta atau pilih dari tempat populer',
+                      style: TextStyle(fontSize: 11.5, color: AppTheme.textMuted),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 16),
-          
-          // Custom Location Input Field
+          const SizedBox(height: 14),
+          // Kartu Lokasi Toko
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: AppTheme.backgroundLight,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.grey.shade200),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.teal.shade300, width: 1.2),
             ),
-            child: Column(
+            child: Row(
               children: [
-                // Pickup / Toko Row
-                GestureDetector(
-                  onTap: () async {
-                    if (!isPickup) {
-                      orderController.currentState.value = OrderState.idle;
-                      orderController.removePickupMarker();
-                      if (orderController.pickupLocation.value.latitude != 0) {
-                        _currentMapCenter = orderController.pickupLocation.value;
-                        mapController?.animateCamera(CameraUpdate.newLatLngZoom(orderController.pickupLocation.value, 17));
-                      }
-                      return;
-                    }
+                Icon(Icons.location_on, color: Colors.teal.shade700, size: 24),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _storeNameFromDb.isNotEmpty ? 'Toko: $_storeNameFromDb' : 'Titik Tempat Belanja',
+                        style: TextStyle(fontSize: 11, color: Colors.teal.shade800, fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 2),
+                      Obx(() => Text(
+                        orderController.pickupAddress.value.isEmpty
+                            ? 'Geser peta untuk menentukan titik toko...'
+                            : orderController.pickupAddress.value,
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppTheme.textMain),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      )),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.search, color: AppTheme.primaryBlue, size: 22),
+                  tooltip: 'Cari Nama Toko / Alamat',
+                  onPressed: () async {
                     var result = await Get.to(() => const LocationSearchView(), arguments: 'pickup');
                     if (result != null && result is Map) {
                       LatLng loc = result['latLng'];
@@ -451,264 +785,236 @@ class _TitipViewState extends State<TitipView> {
                       _currentMapCenter = loc;
                       orderController.pickupLocation.value = loc;
                       orderController.pickupAddress.value = result['address'] ?? 'Toko Pilihan';
-                      orderController.currentState.value = OrderState.idle;
                       orderController.removePickupMarker();
                       mapController?.animateCamera(CameraUpdate.newLatLngZoom(loc, 17));
                     }
                   },
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: isPickup ? Colors.teal.shade50 : Colors.grey.shade100,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(Icons.storefront_rounded, color: isPickup ? Colors.teal.shade700 : Colors.grey, size: 20),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('Lokasi Toko / Pembelian', style: TextStyle(fontSize: 11.5, color: AppTheme.textMuted, fontWeight: FontWeight.w600)),
-                            Text(
-                              orderController.pickupAddress.value.isEmpty ? 'Pilih toko di peta atau cari nama toko...' : orderController.pickupAddress.value,
-                              style: TextStyle(
-                                fontSize: 13.5, 
-                                fontWeight: isPickup ? FontWeight.bold : FontWeight.normal,
-                                color: isPickup ? Colors.teal.shade900 : AppTheme.textMain,
-                              ),
-                              maxLines: 1, overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.stars_rounded, color: Colors.amber, size: 22),
-                        tooltip: 'Pilih dari tempat populer / favorit',
-                        onPressed: _openTitipPlacesModal,
-                      ),
-                      IconButton(
-                        icon: Icon(Icons.map_outlined, color: Colors.teal.shade700, size: 20),
-                        tooltip: 'Geser titik toko di peta',
-                        onPressed: () {
-                          orderController.currentState.value = OrderState.idle;
-                          orderController.removePickupMarker();
-                          LatLng target = orderController.pickupLocation.value.latitude != 0
-                              ? orderController.pickupLocation.value
-                              : (_userCurrentLatLng ?? const LatLng(-3.421586, 119.342158));
-                          _currentMapCenter = target;
-                          mapController?.animateCamera(CameraUpdate.newLatLngZoom(target, 17));
-                        },
-                      ),
-                    ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          // Shortcut Tempat Populer
+          InkWell(
+            onTap: _openTitipPlacesModal,
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFFFFBEB), Color(0xFFFEF3C7)],
+                ),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFFDE68A)),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.stars_rounded, color: Color(0xFFD97706), size: 20),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Pilih dari Tempat Populer (Pasar, Apotek, Toko dll)',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF92400E)),
+                    ),
                   ),
-                ),
-                
-                // Connecting Line
+                  Icon(Icons.chevron_right_rounded, color: Color(0xFFB45309), size: 18),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          // Tombol Konfirmasi Toko
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: () async {
+                if (orderController.pickupLocation.value.latitude == 0) {
+                  if (_currentMapCenter != null) {
+                    orderController.pickupLocation.value = _currentMapCenter!;
+                    if (orderController.pickupAddress.value.isEmpty) {
+                      orderController.pickupAddress.value = await orderController.getAddressFromLatLng(_currentMapCenter!);
+                    }
+                  } else {
+                    Get.snackbar(
+                      'Peringatan',
+                      'Silakan tentukan titik toko belanja terlebih dahulu.',
+                      snackPosition: SnackPosition.TOP,
+                      backgroundColor: Colors.orange.shade800,
+                      colorText: Colors.white,
+                    );
+                    return;
+                  }
+                }
+
+                orderController.updatePickupMarker();
+                orderController.currentState.value = OrderState.selectingDropoff;
+
+                setState(() {
+                  _step = 3;
+                });
+
+                LatLng targetDropoff = orderController.dropoffLocation.value.latitude != 0
+                    ? orderController.dropoffLocation.value
+                    : (_userCurrentLatLng ?? orderController.pickupLocation.value);
+                _currentMapCenter = targetDropoff;
+                mapController?.animateCamera(CameraUpdate.newLatLngZoom(targetDropoff, 17));
+
+                Get.snackbar(
+                  'Titik Toko Disimpan',
+                  'Sekarang tentukan titik pengantaran (rumah Anda).',
+                  snackPosition: SnackPosition.TOP,
+                  backgroundColor: Colors.teal.shade800,
+                  colorText: Colors.white,
+                  duration: const Duration(seconds: 2),
+                );
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.teal.shade700,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                elevation: 2,
+              ),
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text('Konfirmasi Toko & Lanjut Titik Antar ➔', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, color: Colors.white)),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStep3WhereToDeliver() {
+    return Container(
+      padding: EdgeInsets.only(
+        left: 20,
+        right: 20,
+        top: 20,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+      ),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 20, offset: Offset(0, -5))],
+      ),
+      child: SingleChildScrollView(
+        physics: const ClampingScrollPhysics(),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildStepIndicator(3),
+            Row(
+              children: [
                 Container(
-                  margin: const EdgeInsets.only(left: 15, top: 4, bottom: 4),
-                  height: 18,
-                  width: 2,
-                  color: Colors.grey.shade300,
-                  alignment: Alignment.centerLeft,
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.red.shade50,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(Icons.home_rounded, color: Colors.red.shade700, size: 22),
                 ),
-                
-                // Dropoff / Rumah Row
-                GestureDetector(
-                  onTap: () async {
-                    if (isPickup) {
-                      orderController.currentState.value = OrderState.selectingDropoff;
-                      orderController.removeDropoffMarker();
-                      if (orderController.dropoffLocation.value.latitude != 0) {
-                        _currentMapCenter = orderController.dropoffLocation.value;
-                        mapController?.animateCamera(CameraUpdate.newLatLngZoom(orderController.dropoffLocation.value, 17));
-                      }
-                      return;
-                    }
-                    var result = await Get.to(() => const LocationSearchView(), arguments: 'dropoff');
-                    if (result != null && result is Map) {
-                      LatLng loc = result['latLng'];
-                      _currentMapCenter = loc;
-                      orderController.dropoffLocation.value = loc;
-                      orderController.dropoffAddress.value = result['address'] ?? 'Alamat Rumah';
-                      orderController.currentState.value = OrderState.selectingDropoff;
-                      orderController.removeDropoffMarker();
-                      mapController?.animateCamera(CameraUpdate.newLatLngZoom(loc, 17));
-                    }
-                  },
-                  child: Row(
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: !isPickup ? Colors.red.shade50 : Colors.grey.shade100,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(Icons.home_rounded, color: !isPickup ? Colors.red.shade700 : Colors.grey, size: 20),
+                      Text(
+                        'Diantar ke Mana? 🏠',
+                        style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold, color: AppTheme.textMain),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('Alamat Pengantaran Belanja', style: TextStyle(fontSize: 11.5, color: AppTheme.textMuted, fontWeight: FontWeight.w600)),
-                            Text(
-                              orderController.dropoffAddress.value.isEmpty ? 'Mendeteksi lokasi pemesan...' : orderController.dropoffAddress.value,
-                              style: TextStyle(
-                                fontSize: 13.5, 
-                                fontWeight: !isPickup ? FontWeight.bold : FontWeight.normal,
-                                color: !isPickup ? Colors.red.shade900 : AppTheme.textMain,
-                              ),
-                              maxLines: 1, overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.map_outlined, color: Colors.red, size: 20),
-                        tooltip: 'Geser tujuan di peta',
-                        onPressed: () {
-                          orderController.currentState.value = OrderState.selectingDropoff;
-                          orderController.removeDropoffMarker();
-                          LatLng target = orderController.dropoffLocation.value.latitude != 0 
-                              ? orderController.dropoffLocation.value 
-                              : (_userCurrentLatLng ?? const LatLng(-3.421586, 119.342158));
-                          _currentMapCenter = target;
-                          mapController?.animateCamera(CameraUpdate.newLatLngZoom(target, 17));
-                        },
+                      SizedBox(height: 2),
+                      Text(
+                        'Pastikan titik koordinat dan patokan rumah sesuai',
+                        style: TextStyle(fontSize: 11.5, color: AppTheme.textMuted),
                       ),
                     ],
                   ),
                 ),
               ],
             ),
-          ),
-          
-          // Tombol Pilih Tempat Populer / Favorit (Non-Mitra)
-          if (isPickup) ...[
-            const SizedBox(height: 12),
-            InkWell(
-              onTap: _openTitipPlacesModal,
-              borderRadius: BorderRadius.circular(14),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFFFFFBEB), Color(0xFFFEF3C7)],
+            const SizedBox(height: 14),
+            // Kartu Lokasi Pengantaran
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppTheme.backgroundLight,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: Colors.red.shade300, width: 1.2),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.location_on, color: Colors.red.shade700, size: 24),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Alamat Pengantaran Belanja',
+                          style: TextStyle(fontSize: 11, color: Colors.red.shade800, fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 2),
+                        Obx(() => Text(
+                          orderController.dropoffAddress.value.isEmpty
+                              ? 'Geser peta untuk menentukan titik rumah...'
+                              : orderController.dropoffAddress.value,
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppTheme.textMain),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        )),
+                      ],
+                    ),
                   ),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFFDE68A)),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFFD97706).withOpacity(0.06),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(7),
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFF59E0B),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(Icons.stars_rounded, color: Colors.white, size: 18),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              const Text(
-                                'Pilih Dari Tempat Populer',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFF92400E),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFD97706),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: const Text(
-                                  'Tikor Pas',
-                                  style: TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.bold),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 2),
-                          const Text(
-                            'Pasar, toko, apotek, dll tanpa repot cari titik koordinat',
-                            style: TextStyle(fontSize: 11, color: Color(0xFFB45309)),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Icon(Icons.chevron_right_rounded, color: Color(0xFFB45309), size: 20),
-                  ],
+                  IconButton(
+                    icon: const Icon(Icons.search, color: AppTheme.primaryBlue, size: 22),
+                    tooltip: 'Cari Alamat Rumah',
+                    onPressed: () async {
+                      var result = await Get.to(() => const LocationSearchView(), arguments: 'dropoff');
+                      if (result != null && result is Map) {
+                        LatLng loc = result['latLng'];
+                        _currentMapCenter = loc;
+                        orderController.dropoffLocation.value = loc;
+                        orderController.dropoffAddress.value = result['address'] ?? 'Alamat Rumah';
+                        orderController.removeDropoffMarker();
+                        mapController?.animateCamera(CameraUpdate.newLatLngZoom(loc, 17));
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            // Input Detail Tempat / Patokan Rumah
+            TextField(
+              controller: _placeDetailController,
+              onChanged: (val) => orderController.notes.value = val,
+              maxLines: 2,
+              style: const TextStyle(fontSize: 13),
+              decoration: InputDecoration(
+                labelText: 'Detail Tempat / Patokan Rumah (Opsional)',
+                labelStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Colors.red),
+                hintText: 'Contoh: Pagar hitam depan pos ronda, cat hijau',
+                hintStyle: const TextStyle(fontSize: 11.5, color: Colors.grey),
+                prefixIcon: const Icon(Icons.note_alt_outlined, size: 20, color: Colors.red),
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Colors.red, width: 1.8),
                 ),
               ),
             ),
-          ],
-          const SizedBox(height: 16),
-          
-          // Action Button
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: () async {
-                if (isPickup) {
-                  // Validasi lokasi toko
-                  if (orderController.pickupLocation.value.latitude == 0) {
-                    if (_currentMapCenter != null) {
-                      orderController.pickupLocation.value = _currentMapCenter!;
-                      if (orderController.pickupAddress.value.isEmpty) {
-                        orderController.pickupAddress.value = await orderController.getAddressFromLatLng(_currentMapCenter!);
-                      }
-                    } else {
-                      Get.snackbar('Peringatan', 'Silakan tentukan titik toko belanja terlebih dahulu.',
-                          snackPosition: SnackPosition.TOP, backgroundColor: Colors.orange.shade800, colorText: Colors.white);
-                      return;
-                    }
-                  }
-
-                  // Kunci marker toko
-                  orderController.updatePickupMarker();
-
-                  // Pindah ke pemilihan tujuan antar
-                  orderController.currentState.value = OrderState.selectingDropoff;
-
-                  // Geser peta fokus ke tujuan/pemesan
-                  LatLng targetDropoff = orderController.dropoffLocation.value.latitude != 0
-                      ? orderController.dropoffLocation.value
-                      : (_userCurrentLatLng ?? orderController.pickupLocation.value);
-                  _currentMapCenter = targetDropoff;
-                  mapController?.animateCamera(CameraUpdate.newLatLngZoom(targetDropoff, 17));
-
-                  Get.snackbar(
-                    'Titik Toko Dikonfirmasi',
-                    'Sekarang geser peta untuk menentukan titik rumah/pengantaran belanja.',
-                    snackPosition: SnackPosition.TOP,
-                    backgroundColor: Colors.teal.shade800,
-                    colorText: Colors.white,
-                    duration: const Duration(seconds: 3),
-                    margin: const EdgeInsets.all(12),
-                    borderRadius: 10,
-                    icon: const Icon(Icons.home_rounded, color: Colors.white),
-                  );
-                } else {
-                  // Validasi lokasi dropoff
+            const SizedBox(height: 16),
+            // Tombol Konfirmasi & Cek Ongkir
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () async {
                   if (orderController.dropoffLocation.value.latitude == 0) {
                     if (_currentMapCenter != null) {
                       orderController.dropoffLocation.value = _currentMapCenter!;
@@ -716,40 +1022,47 @@ class _TitipViewState extends State<TitipView> {
                         orderController.dropoffAddress.value = await orderController.getAddressFromLatLng(_currentMapCenter!);
                       }
                     } else {
-                      Get.snackbar('Peringatan', 'Silakan tentukan alamat pengantaran belanja terlebih dahulu.',
-                          snackPosition: SnackPosition.TOP, backgroundColor: Colors.orange.shade800, colorText: Colors.white);
+                      Get.snackbar(
+                        'Peringatan',
+                        'Silakan tentukan alamat pengantaran belanja terlebih dahulu.',
+                        snackPosition: SnackPosition.TOP,
+                        backgroundColor: Colors.orange.shade800,
+                        colorText: Colors.white,
+                      );
                       return;
                     }
                   }
 
-                  // Kunci marker dropoff
+                  orderController.notes.value = _placeDetailController.text.trim();
                   orderController.updateDropoffMarker();
 
-                  // Hitung rute dan buka Price Sheet
                   await orderController.calculateRoute();
+
+                  setState(() {
+                    _step = 4;
+                  });
+
                   orderController.currentState.value = OrderState.ready;
                   _fitRouteBounds();
-                }
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: isPickup ? Colors.teal.shade700 : AppTheme.primaryBlue,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(isPickup ? Icons.arrow_forward_rounded : Icons.check_circle_outline, color: Colors.white, size: 20),
-                  const SizedBox(width: 8),
-                  Text(
-                    isPickup ? 'Konfirmasi Titik Toko & Lanjut ➔' : 'Konfirmasi Titik Antar & Cek Ongkir ➔', 
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white)
-                  ),
-                ],
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.primaryBlue,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  elevation: 2,
+                ),
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.check_circle_outline, color: Colors.white, size: 20),
+                    SizedBox(width: 8),
+                    Text('Konfirmasi & Cek Ongkir ➔', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white)),
+                  ],
+                ),
               ),
             ),
-          )
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -809,6 +1122,9 @@ class _TitipViewState extends State<TitipView> {
                       onPressed: () {
                         orderController.removePickupMarker();
                         orderController.currentState.value = OrderState.idle;
+                        setState(() {
+                          _step = 2;
+                        });
                         _currentMapCenter = orderController.pickupLocation.value;
                         mapController?.animateCamera(CameraUpdate.newLatLngZoom(orderController.pickupLocation.value, 17));
                       },
@@ -849,6 +1165,9 @@ class _TitipViewState extends State<TitipView> {
                       onPressed: () {
                         orderController.removeDropoffMarker();
                         orderController.currentState.value = OrderState.selectingDropoff;
+                        setState(() {
+                          _step = 3;
+                        });
                         _currentMapCenter = orderController.dropoffLocation.value;
                         mapController?.animateCamera(CameraUpdate.newLatLngZoom(orderController.dropoffLocation.value, 17));
                       },
@@ -856,6 +1175,88 @@ class _TitipViewState extends State<TitipView> {
                     ),
                   ],
                 ),
+              ],
+            ),
+          ),
+          // Ringkasan Belanjaan & Talangan
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.teal.shade50.withValues(alpha: 0.6),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.teal.shade200),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.shopping_bag_outlined, size: 18, color: Colors.teal.shade800),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Barang Belanjaan',
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.teal.shade900),
+                        ),
+                      ],
+                    ),
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      onPressed: () {
+                        setState(() {
+                          _step = 1;
+                        });
+                      },
+                      child: const Text('Ubah Pesanan', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.teal)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Obx(() => Text(
+                  orderController.itemDescription.value.isEmpty ? '-' : orderController.itemDescription.value,
+                  style: const TextStyle(fontSize: 12.5, color: AppTheme.textMain, height: 1.3),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                )),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    const Text('Estimasi Talangan: ', style: TextStyle(fontSize: 11, color: AppTheme.textMuted)),
+                    Obx(() {
+                      int price = orderController.titipItemPrice.value.toInt();
+                      String formattedPrice = 'Rp ${price.toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')}';
+                      return Text(
+                        formattedPrice,
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.teal.shade900),
+                      );
+                    }),
+                    const Text(' (Bayar Tunai)', style: TextStyle(fontSize: 10, color: AppTheme.textMuted)),
+                  ],
+                ),
+                if (orderController.notes.value.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Patokan: ', style: TextStyle(fontSize: 11, color: AppTheme.textMuted)),
+                      Expanded(
+                        child: Obx(() => Text(
+                          orderController.notes.value,
+                          style: const TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: AppTheme.textMain),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        )),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -871,68 +1272,6 @@ class _TitipViewState extends State<TitipView> {
                   Obx(() => _buildVehicleOption('mai_titip_motor', 'Mai-Titip Motor', Icons.two_wheeler, 'Belanjaan ringan / tas motor')),
                   Obx(() => _buildVehicleOption('mai_titip_mobil', 'Mai-Titip Mobil', Icons.directions_car, 'Belanjaan banyak / kardus / mobil')),
                 ],
-              ),
-            ),
-          ),
-          
-          // Formulir Jastip
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: Colors.teal.shade50,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: Colors.teal.shade200)
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.info_outline, color: Colors.teal.shade800, size: 18),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Driver akan membeli barang di toko memakai dana talangan. Uang belanja fisik wajib diganti TUNAI ke Driver saat pesanan tiba.',
-                    style: TextStyle(color: Colors.teal.shade900, fontSize: 11.5, fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            onChanged: (val) => orderController.itemDescription.value = val,
-            maxLines: 3,
-            decoration: InputDecoration(
-              labelText: 'Daftar Barang Belanjaan (Wajib)',
-              labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-              hintText: 'Contoh:\n1. Nasi Padang Ayam Bakar 1 bks\n2. Es Teh Manis 1 bks (jangan manis)',
-              hintStyle: const TextStyle(fontSize: 11.5),
-              prefixIcon: const Icon(Icons.shopping_bag_outlined, size: 20, color: Colors.teal),
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide(color: Colors.teal.shade700, width: 1.8),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            keyboardType: TextInputType.number,
-            onChanged: (val) => orderController.titipItemPrice.value = double.tryParse(val) ?? 0,
-            decoration: InputDecoration(
-              labelText: 'Estimasi Biaya Belanja (Wajib)',
-              labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-              prefixText: 'Rp ',
-              hintText: 'Contoh: 45000',
-              hintStyle: const TextStyle(fontSize: 11.5),
-              prefixIcon: const Icon(Icons.account_balance_wallet_outlined, size: 20, color: Colors.teal),
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide(color: Colors.teal.shade700, width: 1.8),
               ),
             ),
           ),
@@ -1272,7 +1611,7 @@ class _TitipViewState extends State<TitipView> {
               ),
               child: orderController.isLoading.value 
                 ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                : const Text('Pesan Sekarang', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white)),
+                : const Text('Pesan Sekarang & Cari Driver Terdekat ➔', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white)),
             ),
           )
         ],
