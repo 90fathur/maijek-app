@@ -1,0 +1,40 @@
+============================================================
+CATATAN RILIS GOOGLE PLAY CONSOLE - MAIJEK APP (PELANGGAN)
+============================================================
+Versi Aplikasi : v1.0.62
+Kode Rilis     : 67 (Versi Terbaru)
+File Bundle    : maijek_app_v1.0.62_67.aab
+Tanggal Rilis  : 28 November 2026
+
+------------------------------------------------------------
+DESKRIPSI SINGKAT / PROMOTIONAL TEXT (Maks. 80 Karakter)
+------------------------------------------------------------
+Alur baru Mai-Titip makin praktis: tulis belanjaan, pilih toko & cari driver!
+
+------------------------------------------------------------
+CATATAN RILIS LENGKAP (BAHASA INDONESIA)
+------------------------------------------------------------
+Yang Baru di Versi 1.0.62:
+1. PERBAIKAN TAMPILAN HALAMAN MAI-TITIP:
+   - Memperbaiki pemuatan form lembar pemesanan Mai-Titip saat dibuka dari beranda agar langsung tampil bersih, cepat, dan lancar tanpa kendala blank.
+
+2. ALUR BARU MAI-TITIP PRAKTIS (WIZARD 4 LANGKAH):
+   - Langkah 1 (Mau Pesan Apa?): Tulis barang titipan dengan mudah atau pilih contoh cepat belanja (Nasi Palekko, Nasi Padang, Apotek/Obat, Belanja Pasar, Minimarket, Kopi/Minuman, dll.) beserta estimasi uang talangan belanja driver.
+   - Langkah 2 (Beli di Mana?): Tentukan titik toko/pasar belanja di peta dengan pin geser atau pilih langsung dari Tempat Populer favorit tanpa repot cari koordinat.
+   - Langkah 3 (Diantar ke Mana?): Titik pengantaran akurat ke alamat rumah pemesan, kini dilengkapi kolom patokan rumah / detail tempat (contoh: pagar hitam depan pos ronda, cat hijau).
+   - Langkah 4 (Ringkasan & Cari Driver): Tinjau rute & barang belanjaan, lalu langsung pesan dan sistem mencari driver terdekat.
+
+3. BANNER PINTAR "MAU DIBELIKAN APA HARI INI?" DI BERANDA:
+   - Akses cepat belanja titipan langsung di beranda utama tepat di bawah menu layanan dengan tombol "Titip Sekarang".
+
+4. OPTIMALISASI TAMPILAN ANTI-OVERFLOW & KEYBOARD:
+   - Tampilan lembar pesanan responsif di semua ukuran layar smartphone dengan scroll halus, serta keyboard otomatis menutup rapi saat berpindah langkah.
+
+------------------------------------------------------------
+--- TEKS SINGKAT UNTUK GOOGLE PLAY CONSOLE (What's New / Ada yang baru) ---
+Pembaruan v1.0.62:
+• Alur Baru Mai-Titip 4 Langkah: Mau dibelikan apa hari ini? Tulis barang belanjaan atau pilih contoh cepat, tentukan toko & patokan rumah, lalu driver terdekat siap belikan!
+• Banner Pintar di Halaman Utama: Tombol "Titip Sekarang" langsung terlihat di beranda untuk titip belanjaan pasar, obat, makanan dll.
+• Tambahan Kolom Patokan Rumah: Tulis detail rumah/pos ronda agar driver mengantar belanjaan tepat di depan pintu Anda.
+• Perbaikan tampilan form pemesanan dan peningkatan kestabilan aplikasi.
+============================================================

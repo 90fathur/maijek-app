@@ -233,107 +233,104 @@ class _TitipViewState extends State<TitipView> {
             )),
 
           // 2. Center Marker (Floating Pin for Map Dragging - Hanya muncul di Langkah 2 & 3)
-          Obx(() {
-            if (_step != 2 && _step != 3) {
-              return const SizedBox.shrink();
-            }
+          if (_step == 2 || _step == 3)
+            Builder(builder: (context) {
+              final bool isPickup = (_step == 2);
+              final String title = isPickup
+                  ? (_storeNameFromDb.isNotEmpty ? 'Toko: $_storeNameFromDb' : 'Titik Toko / Belanja')
+                  : 'Titik Rumah / Pengantaran';
+              final Color pinColor = isPickup ? Colors.teal.shade700 : Colors.red.shade700;
+              final IconData pinIcon = isPickup ? Icons.storefront_rounded : Icons.home_rounded;
 
-            final bool isPickup = (_step == 2);
-            final String title = isPickup
-                ? (_storeNameFromDb.isNotEmpty ? 'Toko: $_storeNameFromDb' : 'Titik Toko / Belanja')
-                : 'Titik Rumah / Pengantaran';
-            final Color pinColor = isPickup ? Colors.teal.shade700 : Colors.red.shade700;
-            final IconData pinIcon = isPickup ? Icons.storefront_rounded : Icons.home_rounded;
-
-            return IgnorePointer(
-              ignoring: true,
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 36.0),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Badge Keterangan Titik
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        margin: const EdgeInsets.symmetric(horizontal: 24),
-                        decoration: BoxDecoration(
-                          color: isPickup ? Colors.teal.shade900 : const Color(0xFF1E293B),
-                          borderRadius: BorderRadius.circular(16),
-                          boxShadow: const [
-                            BoxShadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, 3)),
-                          ],
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(pinIcon, color: Colors.white, size: 14),
-                                const SizedBox(width: 6),
-                                Flexible(
-                                  child: Text(
-                                    title,
-                                    style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+              return IgnorePointer(
+                ignoring: true,
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 36.0),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Badge Keterangan Titik
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          margin: const EdgeInsets.symmetric(horizontal: 24),
+                          decoration: BoxDecoration(
+                            color: isPickup ? Colors.teal.shade900 : const Color(0xFF1E293B),
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: const [
+                              BoxShadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, 3)),
+                            ],
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(pinIcon, color: Colors.white, size: 14),
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      title,
+                                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
                                   ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 2),
-                            ValueListenableBuilder<bool>(
-                              valueListenable: _isMapDragging,
-                              builder: (context, dragging, _) {
-                                return Text(
-                                  dragging
-                                      ? 'Lepaskan peta untuk mengunci titik'
-                                      : (isPickup ? 'Geser peta ke lokasi toko yang pas' : 'Geser peta ke titik rumah Anda'),
-                                  style: TextStyle(color: Colors.white.withOpacity(0.85), fontSize: 10),
-                                  textAlign: TextAlign.center,
-                                );
-                              },
-                            ),
-                          ],
+                                ],
+                              ),
+                              const SizedBox(height: 2),
+                              ValueListenableBuilder<bool>(
+                                valueListenable: _isMapDragging,
+                                builder: (context, dragging, _) {
+                                  return Text(
+                                    dragging
+                                        ? 'Lepaskan peta untuk mengunci titik'
+                                        : (isPickup ? 'Geser peta ke lokasi toko yang pas' : 'Geser peta ke titik rumah Anda'),
+                                    style: TextStyle(color: Colors.white.withOpacity(0.85), fontSize: 10),
+                                    textAlign: TextAlign.center,
+                                  );
+                                },
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 6),
-                      // Pin Icon dengan animasi mengangkat saat peta digeser
-                      ValueListenableBuilder<bool>(
-                        valueListenable: _isMapDragging,
-                        builder: (context, dragging, _) {
-                          return AnimatedContainer(
-                            duration: const Duration(milliseconds: 150),
-                            transform: Matrix4.translationValues(0, dragging ? -12 : 0, 0),
-                            child: Stack(
-                              alignment: Alignment.center,
-                              children: [
-                                Icon(Icons.location_on, size: 48, color: pinColor),
-                                Positioned(
-                                  top: 8,
-                                  child: Icon(pinIcon, size: 18, color: Colors.white),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-                      // Titik bayangan tanah
-                      Container(
-                        width: 10,
-                        height: 5,
-                        decoration: const BoxDecoration(
-                          color: Colors.black38,
-                          borderRadius: BorderRadius.all(Radius.elliptical(10, 5)),
+                        const SizedBox(height: 6),
+                        // Pin Icon dengan animasi mengangkat saat peta digeser
+                        ValueListenableBuilder<bool>(
+                          valueListenable: _isMapDragging,
+                          builder: (context, dragging, _) {
+                            return AnimatedContainer(
+                              duration: const Duration(milliseconds: 150),
+                              transform: Matrix4.translationValues(0, dragging ? -12 : 0, 0),
+                              child: Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  Icon(Icons.location_on, size: 48, color: pinColor),
+                                  Positioned(
+                                    top: 8,
+                                    child: Icon(pinIcon, size: 18, color: Colors.white),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
                         ),
-                      ),
-                    ],
+                        // Titik bayangan tanah
+                        Container(
+                          width: 10,
+                          height: 5,
+                          decoration: const BoxDecoration(
+                            color: Colors.black38,
+                            borderRadius: BorderRadius.all(Radius.elliptical(10, 5)),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            );
-          }),
+              );
+            }),
 
           // 3. Floating App Bar (Back Button)
           Positioned(
@@ -365,17 +362,13 @@ class _TitipViewState extends State<TitipView> {
           // 5. Dynamic Bottom Sheet (Alur Wizard 4 Langkah)
           Positioned(
             bottom: 0, left: 0, right: 0,
-            child: Obx(() {
-              if (_step == 1) {
-                return _buildStep1WhatToBuy();
-              } else if (_step == 2) {
-                return _buildStep2WhereToBuy();
-              } else if (_step == 3) {
-                return _buildStep3WhereToDeliver();
-              } else {
-                return _buildPriceSheet();
-              }
-            }),
+            child: _step == 1
+                ? _buildStep1WhatToBuy()
+                : _step == 2
+                    ? _buildStep2WhereToBuy()
+                    : _step == 3
+                        ? _buildStep3WhereToDeliver()
+                        : _buildPriceSheet(),
           ),
         ],
       ),
