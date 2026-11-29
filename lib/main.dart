@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'core/theme.dart';
 import 'core/notification_service.dart';
@@ -17,6 +16,7 @@ import 'views/wallet/wallet_view.dart';
 import 'views/food/tracking_view.dart';
 import 'views/send/send_view.dart';
 import 'views/titip/titip_view.dart';
+import 'views/tani/tani_view.dart';
 import 'views/profile/cs_chat_view.dart';
 import 'views/inbox/inbox_view.dart';
 import 'views/mart/mart_view.dart';
@@ -63,6 +63,7 @@ class MyApp extends StatelessWidget {
         GetPage(name: '/mart', page: () => const MartView()),
         GetPage(name: '/send', page: () => const SendView()),
         GetPage(name: '/titip', page: () => const TitipView()),
+        GetPage(name: '/tani', page: () => const TaniView()),
         GetPage(name: '/cs-chat', page: () => const CsChatView()),
         GetPage(name: '/inbox', page: () => const InboxView()),
         GetPage(name: '/school', page: () => const SchoolHomeView()),

@@ -1,0 +1,44 @@
+============================================================
+CATATAN RILIS GOOGLE PLAY CONSOLE - MAIJEK APP (PELANGGAN)
+============================================================
+Versi Aplikasi : v1.0.63
+Kode Rilis     : 68 (Versi Terbaru)
+File Bundle    : maijek_app_v1.0.63_68.aab
+Tanggal Rilis  : 29 November 2026
+
+------------------------------------------------------------
+DESKRIPSI SINGKAT / PROMOTIONAL TEXT (Maks. 80 Karakter)
+------------------------------------------------------------
+Fitur Baru MaiTani & Grid Layanan Lengkap: Beli alat & pupuk tani makin mudah!
+
+------------------------------------------------------------
+CATATAN RILIS LENGKAP (BAHASA INDONESIA)
+------------------------------------------------------------
+Yang Baru di Versi 1.0.63:
+1. FITUR BARU: MAITANI (BELANJA ALAT & KEBUTUHAN PERTANIAN) 🌾:
+   - Kini hadir layanan khusus bagi para petani, pekebun, dan masyarakat untuk memesan kebutuhan pertanian tanpa harus repot pergi ke toko atau kota.
+   - Pilihan kebutuhan tani lengkap: Pestisida (Gramoxone, Roundup), Pupuk (NPK Mutiara, Urea), Benih Padi (Ciherang, Inpari), Benih Jagung, Tangki Semprot Elektrik (Sprayer 16L), Fungisida (Antracol), Sabit/Cangkul, Sepatu Boot Petani, Selang & Mulsa.
+   - Alur pemesanan mudah 4 langkah dengan sistem talangan tunai:
+     * Langkah 1 (Kebutuhan Tani): Tulis daftar belanja alat/bahan pertanian atau pilih contoh cepat dengan estimasi biaya belanja.
+     * Langkah 2 (Toko Pertanian): Pilih toko tani langganan di peta atau pilih langsung dari Toko Pertanian Rekomendasi Maijek.
+     * Langkah 3 (Tujuan Antar): Tentukan titik pengantaran ke sawah, kebun, atau rumah lengkap dengan catatan patokan (misal: sawah blok B seberang irigasi / gubuk bambu).
+     * Langkah 4 (Ringkasan & Pilih Armada): Pilihan armada MaiTani Motor (kebutuhan ringan) atau MaiTani Mobil/Pickup (karung pupuk & alat berat), lalu driver terdekat langsung meluncur membelikan pesanan Anda.
+
+2. PENATAAN GRID LAYANAN 8 IKON BALANCED (TERMASUK MAISCHOOL) 🛵🚗📦🎒🌾:
+   - Tampilan Menu Layanan di Halaman Utama ditata ulang menjadi grid 4x2 yang rapi dan seimbang:
+     * Baris 1: Makanan, MaiMart, Ride, Car
+     * Baris 2: Send, Titip, MaiTani, MaiSchool
+   - Akses layanan antar-jemput anak sekolah (MaiSchool) kini terintegrasi langsung di menu utama bersama MaiTani, Ride, Send, dan Titip.
+
+3. OPTIMALISASI TAMPILAN ANTI-OVERFLOW & RESPONSIF:
+   - Badge status layanan cerdas dan presisi di atas ikon tanpa terpotong di layar HP berbagai ukuran.
+   - Form pemesanan dengan penyesuaian keyboard otomatis dan performa aplikasi yang lebih mulus dan stabil.
+
+------------------------------------------------------------
+--- TEKS SINGKAT UNTUK GOOGLE PLAY CONSOLE (What's New / Ada yang baru) ---
+Pembaruan v1.0.63:
+• Fitur Baru MaiTani 🌾: Pesan pupuk, pestisida, benih padi/jagung, sprayer, dan alat pertanian lainnya langsung diantar ke sawah atau rumah Anda oleh Driver Maijek!
+• Menu Layanan Baru & Lengkap: Grid 8 layanan seimbang di beranda utama, kini memuat MaiTani dan MaiSchool bersama Makanan, MaiMart, Ride, Car, Send, dan Titip.
+• Detail Titik Sawah / Rumah: Masukkan patokan gubuk, irigasi, atau rumah agar pengantaran belanja tani semakin cepat dan tepat.
+• Peningkatan performa dan kestabilan sistem pemesanan.
+============================================================

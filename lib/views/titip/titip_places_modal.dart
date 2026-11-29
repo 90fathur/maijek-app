@@ -7,15 +7,16 @@ import '../../core/api_client.dart';
 
 class TitipPlacesModal extends StatefulWidget {
   final LatLng? userLocation;
+  final String? initialCategory;
 
-  const TitipPlacesModal({super.key, this.userLocation});
+  const TitipPlacesModal({super.key, this.userLocation, this.initialCategory});
 
-  static Future<Map<String, dynamic>?> show(BuildContext context, {LatLng? userLocation}) {
+  static Future<Map<String, dynamic>?> show(BuildContext context, {LatLng? userLocation, String? initialCategory}) {
     return showModalBottomSheet<Map<String, dynamic>>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => TitipPlacesModal(userLocation: userLocation),
+      builder: (ctx) => TitipPlacesModal(userLocation: userLocation, initialCategory: initialCategory),
     );
   }
 
@@ -35,6 +36,9 @@ class _TitipPlacesModalState extends State<TitipPlacesModal> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialCategory != null) {
+      _selectedCategory = widget.initialCategory!;
+    }
     _fetchData();
   }
 
@@ -62,6 +66,9 @@ class _TitipPlacesModalState extends State<TitipPlacesModal> {
             if (mounted) {
               setState(() {
                 _categories = list;
+                if (widget.initialCategory != null && list.contains(widget.initialCategory)) {
+                  _selectedCategory = widget.initialCategory!;
+                }
               });
             }
           }

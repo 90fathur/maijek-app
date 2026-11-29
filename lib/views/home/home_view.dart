@@ -594,7 +594,7 @@ class HomeView extends StatelessWidget {
         ),
         child: Column(
           children: [
-            // Baris 1: Makanan, MaiMart, Ride
+            // Baris 1: Makanan, MaiMart, Ride, Car
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
@@ -628,13 +628,6 @@ class HomeView extends StatelessWidget {
                     onTap: () => Get.to(() => const RideView(initialVehicle: 'motor')),
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            // Baris 2: Car, Send, Titip
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
                 Expanded(
                   child: _buildServiceItem(
                     icon: Icons.directions_car_rounded,
@@ -645,6 +638,13 @@ class HomeView extends StatelessWidget {
                     onTap: () => Get.to(() => const RideView(initialVehicle: 'car')),
                   ),
                 ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            // Baris 2: Send, Titip, MaiTani, MaiSchool
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
                 Expanded(
                   child: _buildServiceItem(
                     icon: Icons.local_shipping_rounded,
@@ -663,6 +663,26 @@ class HomeView extends StatelessWidget {
                     bgColor: const Color(0xFFFAF5FF),
                     badge: 'HEMAT',
                     onTap: () => Get.toNamed('/titip'),
+                  ),
+                ),
+                Expanded(
+                  child: _buildServiceItem(
+                    icon: Icons.agriculture_rounded,
+                    label: 'MaiTani',
+                    color: const Color(0xFF15803D),
+                    bgColor: const Color(0xFFF0FDF4),
+                    badge: 'BARU',
+                    onTap: () => Get.toNamed('/tani'),
+                  ),
+                ),
+                Expanded(
+                  child: _buildServiceItem(
+                    icon: Icons.school_rounded,
+                    label: 'MaiSchool',
+                    color: const Color(0xFF0284C7),
+                    bgColor: const Color(0xFFF0F9FF),
+                    badge: homeController.schoolFeatureStatus.value == 'coming_soon' ? 'SEGERA' : null,
+                    onTap: () => Get.toNamed('/school'),
                   ),
                 ),
               ],
@@ -829,12 +849,12 @@ class HomeView extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
-      child: Stack(
-        clipBehavior: Clip.none,
-        alignment: Alignment.topCenter,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Column(
-            mainAxisSize: MainAxisSize.min,
+          Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.topRight,
             children: [
               Container(
                 width: 52,
@@ -846,49 +866,51 @@ class HomeView extends StatelessWidget {
                 ),
                 child: Icon(icon, color: color, size: 26),
               ),
-              const SizedBox(height: 8),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.textMain,
-                ),
-              ),
-            ],
-          ),
-          if (badge != null)
-            Positioned(
-              top: -6,
-              right: 14,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                decoration: BoxDecoration(
-                  gradient: badge == 'PROMO' || badge == 'HEMAT'
-                      ? const LinearGradient(colors: [Color(0xFFE53935), Color(0xFFFF7043)])
-                      : badge == 'BARU'
-                          ? const LinearGradient(colors: [Color(0xFF059669), Color(0xFF10B981)])
-                          : const LinearGradient(colors: [AppTheme.primaryNavy, AppTheme.navyLight]),
-                  borderRadius: BorderRadius.circular(6),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.15),
-                      blurRadius: 3,
+              if (badge != null)
+                Positioned(
+                  top: -5,
+                  right: -6,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                    decoration: BoxDecoration(
+                      gradient: badge == 'PROMO' || badge == 'HEMAT'
+                          ? const LinearGradient(colors: [Color(0xFFE53935), Color(0xFFFF7043)])
+                          : (badge == 'BARU' || badge == 'AKTIF')
+                              ? const LinearGradient(colors: [Color(0xFF059669), Color(0xFF10B981)])
+                              : badge == 'SEGERA'
+                                  ? const LinearGradient(colors: [Color(0xFFD97706), Color(0xFFF59E0B)])
+                                  : const LinearGradient(colors: [AppTheme.primaryNavy, AppTheme.navyLight]),
+                      borderRadius: BorderRadius.circular(6),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.15),
+                          blurRadius: 3,
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-                child: Text(
-                  badge,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 8,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 0.3,
+                    child: Text(
+                      badge,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 8,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.3,
+                      ),
+                    ),
                   ),
                 ),
-              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.textMain,
             ),
+          ),
         ],
       ),
     );

@@ -58,7 +58,7 @@ class OrderController extends GetxController {
       return qrisRideActive.value;
     } else if (st.contains('send') || st.contains('kurir')) {
       return qrisSendActive.value;
-    } else if (st.contains('titip') || st.contains('jastip')) {
+    } else if (st.contains('titip') || st.contains('jastip') || st.contains('tani')) {
       return qrisTitipActive.value;
     }
     return qrisActive.value;
@@ -113,11 +113,11 @@ class OrderController extends GetxController {
       base = sendMobilBaseFare.value.toDouble();
       pkm = sendMobilPerKm.value.toDouble();
       bDist = sendMobilBaseDistance.value;
-    } else if (type == 'mai_titip_motor') {
+    } else if (type == 'mai_titip_motor' || type == 'mai_tani_motor') {
       base = titipMotorBaseFare.value.toDouble();
       pkm = titipMotorPerKm.value.toDouble();
       bDist = titipMotorBaseDistance.value;
-    } else if (type == 'mai_titip_mobil') {
+    } else if (type == 'mai_titip_mobil' || type == 'mai_tani_mobil') {
       base = titipMobilBaseFare.value.toDouble();
       pkm = titipMobilPerKm.value.toDouble();
       bDist = titipMobilBaseDistance.value;
@@ -228,18 +228,18 @@ class OrderController extends GetxController {
     
     // Fallback jika Directions API belum mengembalikan durasi:
     if (baseMinutes <= 0) {
-      if (vehicleType == 'car' || vehicleType == 'mai_send_mobil' || vehicleType == 'mai_titip_mobil') {
+      if (vehicleType == 'car' || vehicleType == 'mai_send_mobil' || vehicleType == 'mai_titip_mobil' || vehicleType == 'mai_tani_mobil') {
         baseMinutes = (distanceKm.value * 3.0 + 5).round();
       } else {
         baseMinutes = (distanceKm.value * 2.4 + 3).round();
       }
     } else {
-      if (vehicleType != 'car' && vehicleType != 'mai_send_mobil' && vehicleType != 'mai_titip_mobil') {
+      if (vehicleType != 'car' && vehicleType != 'mai_send_mobil' && vehicleType != 'mai_titip_mobil' && vehicleType != 'mai_tani_mobil') {
         baseMinutes = (baseMinutes * 0.85).round();
       }
     }
     
-    if (vehicleType.contains('titip')) {
+    if (vehicleType.contains('titip') || vehicleType.contains('tani')) {
       baseMinutes += 12;
     }
     
@@ -260,13 +260,13 @@ class OrderController extends GetxController {
     }
     
     if (baseMinutes <= 0) {
-      if (vehicleType == 'car' || vehicleType == 'mai_send_mobil' || vehicleType == 'mai_titip_mobil') {
+      if (vehicleType == 'car' || vehicleType == 'mai_send_mobil' || vehicleType == 'mai_titip_mobil' || vehicleType == 'mai_tani_mobil') {
         baseMinutes = (distanceKm.value * 3.0 + 5).round();
       } else {
         baseMinutes = (distanceKm.value * 2.4 + 3).round();
       }
     } else {
-      if (vehicleType != 'car' && vehicleType != 'mai_send_mobil' && vehicleType != 'mai_titip_mobil') {
+      if (vehicleType != 'car' && vehicleType != 'mai_send_mobil' && vehicleType != 'mai_titip_mobil' && vehicleType != 'mai_tani_mobil') {
         baseMinutes = (baseMinutes * 0.85).round();
       }
     }
@@ -274,7 +274,7 @@ class OrderController extends GetxController {
     int minMinutes = baseMinutes;
     int maxMinutes = (baseMinutes * 1.3).round();
 
-    if (vehicleType.contains('titip')) {
+    if (vehicleType.contains('titip') || vehicleType.contains('tani')) {
       minMinutes += 10;
       maxMinutes = minMinutes + 12;
     }
@@ -344,7 +344,7 @@ class OrderController extends GetxController {
       final lng = pickupLocation.value.longitude;
       if (lat == 0 || lng == 0) return;
 
-      final bool wantCar = selectedVehicle.value == 'car' || selectedVehicle.value == 'mai_send_mobil' || selectedVehicle.value == 'mai_titip_mobil';
+      final bool wantCar = selectedVehicle.value == 'car' || selectedVehicle.value == 'mai_send_mobil' || selectedVehicle.value == 'mai_titip_mobil' || selectedVehicle.value == 'mai_tani_mobil';
       final vTypeParam = wantCar ? 'mobil' : 'motor';
 
       final res = await ApiClient.get('/user/drivers/nearby?lat=$lat&lng=$lng&vehicle_type=$vTypeParam');
@@ -368,8 +368,8 @@ class OrderController extends GetxController {
       }
     });
 
-    final bool wantCar = selectedVehicle.value == 'car' || selectedVehicle.value == 'mai_send_mobil' || selectedVehicle.value == 'mai_titip_mobil';
-    final bool wantMotor = selectedVehicle.value == 'motor' || selectedVehicle.value == 'mai_send_motor' || selectedVehicle.value == 'mai_titip_motor';
+    final bool wantCar = selectedVehicle.value == 'car' || selectedVehicle.value == 'mai_send_mobil' || selectedVehicle.value == 'mai_titip_mobil' || selectedVehicle.value == 'mai_tani_mobil';
+    final bool wantMotor = selectedVehicle.value == 'motor' || selectedVehicle.value == 'mai_send_motor' || selectedVehicle.value == 'mai_titip_motor' || selectedVehicle.value == 'mai_tani_motor';
 
     for (var d in nearbyDrivers) {
       final markerId = MarkerId('driver_${d['id']}');
@@ -737,11 +737,11 @@ class OrderController extends GetxController {
            baseCost = sendMobilBaseFare.value.toDouble();
            kmCost = sendMobilPerKm.value.toDouble();
            usedBaseDistance = sendMobilBaseDistance.value;
-        } else if (selectedVehicle.value == 'mai_titip_motor') {
+        } else if (selectedVehicle.value == 'mai_titip_motor' || selectedVehicle.value == 'mai_tani_motor') {
            baseCost = titipMotorBaseFare.value.toDouble();
            kmCost = titipMotorPerKm.value.toDouble();
            usedBaseDistance = titipMotorBaseDistance.value;
-        } else if (selectedVehicle.value == 'mai_titip_mobil') {
+        } else if (selectedVehicle.value == 'mai_titip_mobil' || selectedVehicle.value == 'mai_tani_mobil') {
            baseCost = titipMobilBaseFare.value.toDouble();
            kmCost = titipMobilPerKm.value.toDouble();
            usedBaseDistance = titipMobilBaseDistance.value;
@@ -843,12 +843,13 @@ class OrderController extends GetxController {
       }
     }
 
-    // Validasi Khusus Layanan Mai-Titip
-    if (selectedVehicle.value.contains('titip')) {
+    // Validasi Khusus Layanan Mai-Titip & MaiTani
+    if (selectedVehicle.value.contains('titip') || selectedVehicle.value.contains('tani')) {
+      final isTani = selectedVehicle.value.contains('tani');
       if (itemDescription.value.trim().isEmpty) {
         Get.snackbar(
-          'Daftar Belanja Belum Diisi 🛍️',
-          'Harap tuliskan daftar barang yang ingin Anda titip beli.',
+          isTani ? 'Daftar Kebutuhan Pertanian Belum Diisi 🌾' : 'Daftar Belanja Belum Diisi 🛍️',
+          isTani ? 'Harap tuliskan kebutuhan pertanian yang ingin Anda beli.' : 'Harap tuliskan daftar barang yang ingin Anda titip beli.',
           backgroundColor: Colors.red.shade700,
           colorText: Colors.white,
           snackPosition: SnackPosition.BOTTOM,
