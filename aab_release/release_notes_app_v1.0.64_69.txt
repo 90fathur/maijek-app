@@ -1,0 +1,37 @@
+============================================================
+CATATAN RILIS GOOGLE PLAY CONSOLE - MAIJEK APP (PELANGGAN)
+============================================================
+Versi Aplikasi : v1.0.64
+Kode Rilis     : 69 (Versi Terbaru)
+File Bundle    : maijek_app_v1.0.64_69.aab
+Tanggal Rilis  : 30 November 2026
+
+------------------------------------------------------------
+DESKRIPSI SINGKAT / PROMOTIONAL TEXT (Maks. 80 Karakter)
+------------------------------------------------------------
+Pencegahan pesanan ganda otomatis & pembaruan pemesanan Mai-Titip serta MaiTani!
+
+------------------------------------------------------------
+CATATAN RILIS LENGKAP (BAHASA INDONESIA)
+------------------------------------------------------------
+Yang Baru di Versi 1.0.64:
+1. PROTEKSI PENCEGAHAN PESANAN DOBEL (ANTI-DOUBLE TAP) 🛡️:
+   - Tombol "Pesan Sekarang & Cari Driver" di seluruh layanan (Mai-Titip, MaiTani, Mai-Ride, Mai-Send) kini langsung terkunci otomatis (disabled) begitu disentuh 1 kali.
+   - Animasi lingkaran loading (spinner) langsung aktif seketika sehingga pengguna terhindar dari ketidaksengajaan mengetuk tombol dua kali (double-tap) pada layar sentuh yang sensitif.
+   - Penambahan pengaman pemesanan di memori aplikasi untuk mencegah pengiriman data pesanan ganda ke server.
+
+2. PENYEMPURNAAN MAI-TITIP & MAITANI 🛍️🌾:
+   - Transparansi estimasi belanja dan ongkos kirim real-time yang lebih responsif.
+   - Penanganan rute pengantaran belanja ke titik rumah, sawah, atau kebun secara lebih presisi.
+
+3. OPTIMALISASI KESTABILAN & PERFORMA ⚡:
+   - Navigasi mulus ke layar pelacakan pesanan (order tracking).
+   - Penggunaan memori yang lebih efisien dan bebas error tampilan.
+
+------------------------------------------------------------
+--- TEKS SINGKAT UNTUK GOOGLE PLAY CONSOLE (What's New / Ada yang baru) ---
+Pembaruan v1.0.64:
+• Proteksi Anti-Pesanan Dobel: Tombol pemesanan kini otomatis terkunci dan menampilkan animasi loading saat ditekan sekali untuk mencegah pesanan terbuat ganda.
+• Peningkatan responsivitas dan kestabilan pemesanan Mai-Titip, MaiTani, Mai-Ride, dan Mai-Send.
+• Perbaikan performa dan navigasi pelacakan driver.
+============================================================
