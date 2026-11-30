@@ -1,0 +1,35 @@
+============================================================
+CATATAN RILIS GOOGLE PLAY CONSOLE - MAIJEK APP (PELANGGAN)
+============================================================
+Versi Aplikasi : v1.0.60
+Kode Rilis     : 65 (Versi Terbaru)
+File Bundle    : maijek_app_v1.0.60_65.aab
+Tanggal Rilis  : 25 November 2026
+
+------------------------------------------------------------
+DESKRIPSI SINGKAT / PROMOTIONAL TEXT (Maks. 80 Karakter)
+------------------------------------------------------------
+Menu makanan terdekat baru terupload kini tampil paling atas & makin cepat!
+
+------------------------------------------------------------
+CATATAN RILIS LENGKAP (BAHASA INDONESIA)
+------------------------------------------------------------
+Yang Baru di Versi 1.0.60:
+1. MENU MAKANAN TERDEKAT BARU DI PALING ATAS:
+   - Menu makanan yang baru saja diupload oleh toko/resto mitra terdekat kini otomatis ditampilkan di baris paling depan.
+   - Posisi section "Makanan Terdekat" dipindahkan ke urutan teratas beranda utama (tepat di bawah menu layanan), sehingga langsung terlihat begitu aplikasi dibuka.
+
+2. PENINGKATAN AKURASI MENU SEKITAR BERBASIS GPS:
+   - Rekomendasi menu di beranda dan tab MaiFood disinkronkan secara cerdas dengan radius terdekat pelanggan, menghadirkan pilihan kuliner yang lebih relevan dan bervariasi dari beragam resto mitra.
+
+3. OPTIMALISASI TAMPILAN & PERFORMA APLIKASI:
+   - Pemuatan daftar menu dan restoran yang lebih cepat, mulus, dan responsif.
+   - Perbaikan minor untuk kestabilan aplikasi saat berselancar mencari kuliner favorit.
+
+------------------------------------------------------------
+--- TEKS SINGKAT UNTUK GOOGLE PLAY CONSOLE (What's New / Ada yang baru) ---
+Pembaruan v1.0.60:
+• Menu Terdekat Baru Paling Atas: Menu yang baru diupload oleh resto di sekitarmu kini langsung muncul di urutan paling depan di halaman utama.
+• Navigasi Beranda Lebih Praktis: Blok Makanan Terdekat kini berada di bagian atas beranda agar langsung terlihat tanpa perlu scroll ke bawah.
+• Peningkatan performa pemuatan menu kuliner yang lebih cepat dan lancar.
+============================================================
