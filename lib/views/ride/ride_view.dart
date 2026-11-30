@@ -750,7 +750,7 @@ class _RideViewState extends State<RideView> {
             return const SizedBox.shrink();
           }),
           
-          SizedBox(
+          Obx(() => SizedBox(
             width: double.infinity,
             child: ElevatedButton(
               onPressed: orderController.isLoading.value ? null : () {
@@ -780,7 +780,7 @@ class _RideViewState extends State<RideView> {
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
                   ),
             ),
-          )
+          ))
         ],
       ),
     );

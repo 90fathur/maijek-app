@@ -435,7 +435,7 @@ class OrderController extends GetxController {
     return brng;
   }
 
-  Future<void> _checkActiveOrder() async {
+  Future<void> checkActiveOrder() async {
     if (!_authController.isLogged.value) return;
     try {
       final response = await ApiClient.get('/user/orders/active');
@@ -798,6 +798,9 @@ class OrderController extends GetxController {
   }
 
   Future<void> createOrder() async {
+    // Cegah double submit jika pesanan sedang diproses
+    if (isLoading.value) return;
+
     // Intercept jika user belum login
     if (!_authController.isLogged.value) {
       Get.toNamed('/login');

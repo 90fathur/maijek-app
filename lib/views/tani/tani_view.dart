@@ -1604,7 +1604,7 @@ class _TaniViewState extends State<TaniView> {
 
           const SizedBox(height: 12),
 
-          SizedBox(
+          Obx(() => SizedBox(
             width: double.infinity,
             child: ElevatedButton(
               onPressed: orderController.isLoading.value ? null : () {
@@ -1631,7 +1631,7 @@ class _TaniViewState extends State<TaniView> {
                 ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
                 : const Text('Pesan MaiTani & Cari Driver Terdekat ➔', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white)),
             ),
-          )
+          ))
         ],
       ),
     ),

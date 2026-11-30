@@ -724,7 +724,7 @@ class _SendViewState extends State<SendView> {
             return const SizedBox.shrink();
           }),
 
-          SizedBox(
+          Obx(() => SizedBox(
             width: double.infinity,
             child: ElevatedButton(
               onPressed: orderController.isLoading.value ? null : () {
@@ -751,7 +751,7 @@ class _SendViewState extends State<SendView> {
                 ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
                 : const Text('Pesan Sekarang', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white)),
             ),
-          )
+          ))
         ],
       ),
     );

@@ -1600,7 +1600,7 @@ class _TitipViewState extends State<TitipView> {
             return const SizedBox.shrink();
           }),
 
-          SizedBox(
+          Obx(() => SizedBox(
             width: double.infinity,
             child: ElevatedButton(
               onPressed: orderController.isLoading.value ? null : () {
@@ -1627,7 +1627,7 @@ class _TitipViewState extends State<TitipView> {
                 ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
                 : const Text('Pesan Sekarang & Cari Driver Terdekat ➔', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white)),
             ),
-          )
+          ))
         ],
       ),
     ),
