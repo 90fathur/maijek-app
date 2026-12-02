@@ -1803,19 +1803,27 @@ class _OrderTrackingViewState extends State<OrderTrackingView> with SingleTicker
   // =========================================================================
   Widget _buildTitipPaymentCard() {
     final bool isMaipay = trackingController.paymentMethod.value == 'maipay';
+    final bool itemPaidMaipay = trackingController.titipItemPaidMaipay.value;
     final double fare = trackingController.orderPrice.value;
     final double belanja = trackingController.titipTotalCost.value > 0
         ? trackingController.titipTotalCost.value
         : trackingController.titipItemPrice.value;
-    final double totalCash = isMaipay ? belanja : (fare + belanja);
+    final double totalCash = itemPaidMaipay ? 0 : (isMaipay ? belanja : (fare + belanja));
 
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: isMaipay ? Colors.amber.shade50 : const Color(0xFFF0FDF4),
+        color: itemPaidMaipay
+            ? const Color(0xFFEFF6FF)
+            : (isMaipay ? Colors.amber.shade50 : const Color(0xFFF0FDF4)),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: isMaipay ? Colors.amber.shade400 : Colors.green.shade300, width: 1.5),
+        border: Border.all(
+          color: itemPaidMaipay
+              ? Colors.blue.shade300
+              : (isMaipay ? Colors.amber.shade400 : Colors.green.shade300),
+          width: 1.5,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1828,18 +1836,24 @@ class _OrderTrackingViewState extends State<OrderTrackingView> with SingleTicker
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      isMaipay ? 'TAGIHAN UANG BELANJA TUNAI' : 'TOTAL PEMBAYARAN TUNAI',
+                      itemPaidMaipay
+                          ? 'LUNAS OTOMATIS VIA MAI-PAY'
+                          : (isMaipay ? 'TAGIHAN UANG BELANJA TUNAI' : 'TOTAL PEMBAYARAN TUNAI'),
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 12.5,
-                        color: isMaipay ? Colors.amber.shade900 : Colors.green.shade800,
+                        color: itemPaidMaipay
+                            ? Colors.blue.shade800
+                            : (isMaipay ? Colors.amber.shade900 : Colors.green.shade800),
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      isMaipay
-                          ? 'Ongkir Lunas. Siapkan uang belanjaan tunai ke driver'
-                          : 'Siapkan uang tunai pas saat pesanan belanja tiba',
+                      itemPaidMaipay
+                          ? 'Ongkir & harga belanja real terpotong dari saldo Mai-Pay Anda'
+                          : (isMaipay
+                              ? 'Ongkir Lunas. Uang belanja akan dipotong otomatis jika saldo Mai-Pay cukup (atau bayar tunai)'
+                              : 'Siapkan uang tunai pas saat pesanan belanja tiba'),
                       style: TextStyle(fontSize: 11, color: Colors.grey.shade700),
                     ),
                   ],
@@ -1850,7 +1864,9 @@ class _OrderTrackingViewState extends State<OrderTrackingView> with SingleTicker
                 style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.bold,
-                  color: isMaipay ? Colors.amber.shade900 : Colors.green.shade800,
+                  color: itemPaidMaipay
+                      ? Colors.blue.shade800
+                      : (isMaipay ? Colors.amber.shade900 : Colors.green.shade800),
                 ),
               ),
             ],

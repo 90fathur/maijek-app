@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import '../core/api_client.dart';
 import '../core/proximity_alert_service.dart';
+import '../core/order_sound_service.dart';
 import '../views/wallet/qris_payment_sheet.dart';
 
 class OrderTrackingController extends GetxController with GetSingleTickerProviderStateMixin {
@@ -63,6 +64,7 @@ class OrderTrackingController extends GetxController with GetSingleTickerProvide
   var titipStatusDesc = ''.obs;
   var titipStep = 1.obs; // 1: cari driver, 2: ke toko, 3: belanja di toko, 4: antar ke pemesan, 5: selesai
   var cashToPayDriver = 0.0.obs;
+  var titipItemPaidMaipay = false.obs;
 
   bool get isTitipOrder => serviceType.value.toLowerCase().contains('titip');
 
@@ -182,6 +184,11 @@ class OrderTrackingController extends GetxController with GetSingleTickerProvide
         var order = body['data'];
         
         status.value = order['status'];
+        OrderSoundService.onOrderStatusObserved(
+          family: 'ride',
+          orderId: orderId,
+          status: (order['status'] ?? '').toString(),
+        );
         paymentMethod.value = order['payment_method'] ?? 'cash';
         paymentStatus.value = order['payment_status'] ?? (paymentMethod.value == 'qris' ? 'unpaid' : 'paid');
         if (order['qris_ref'] != null) qrisRef.value = order['qris_ref'].toString();
@@ -209,8 +216,11 @@ class OrderTrackingController extends GetxController with GetSingleTickerProvide
         titipStep.value = int.tryParse(order['titip_step']?.toString() ?? '1') ?? 1;
 
         double shoppingCost = titipTotalCost.value > 0 ? titipTotalCost.value : titipItemPrice.value;
+        titipItemPaidMaipay.value = order['titip_item_paid_maipay'] == true ||
+            order['titip_item_paid_maipay'] == 1 ||
+            order['titip_item_paid_maipay']?.toString() == '1';
         cashToPayDriver.value = double.tryParse(order['cash_to_pay_driver']?.toString() ?? '') ??
-            ((paymentMethod.value == 'cash' ? orderPrice.value : 0) + shoppingCost);
+            (titipItemPaidMaipay.value ? 0.0 : ((paymentMethod.value == 'cash' ? orderPrice.value : 0) + shoppingCost));
 
         // Simpan titik jemput / antar dari response
         if (order['pickup_lat'] != null) {
@@ -268,6 +278,7 @@ class OrderTrackingController extends GetxController with GetSingleTickerProvide
                 driverLng: driverLocation.value!.longitude,
                 targetLat: targetPoint.latitude,
                 targetLng: targetPoint.longitude,
+                phase: status.value == 'accepted' ? 'pickup' : 'dropoff',
                 driverName: driverData.value?['name'],
                 driverPlate: driverData.value?['vehicle_plate'],
               );

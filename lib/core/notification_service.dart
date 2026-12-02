@@ -2,11 +2,11 @@ import 'package:flutter/foundation.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:audioplayers/audioplayers.dart';
 import 'package:get/get.dart';
 import '../controllers/auth_controller.dart';
 import '../views/main/main_layout_view.dart';
 import '../controllers/notification_controller.dart';
+import 'order_sound_service.dart';
 
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -91,6 +91,12 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
             audioAttributesUsage: AudioAttributesUsage.notificationRingtone,
             ticker: title,
           ),
+          iOS: const DarwinNotificationDetails(
+            presentAlert: true,
+            presentBadge: true,
+            presentSound: true,
+            presentBanner: true,
+          ),
         ),
         payload: message.data.toString(),
       );
@@ -130,12 +136,7 @@ class NotificationService {
       );
 
   static Future<void> playAlertSound() async {
-    try {
-      final player = AudioPlayer();
-      await player.setReleaseMode(ReleaseMode.release);
-      await player.setVolume(1.0);
-      await player.play(AssetSource('audio/courier_near.mp3'));
-    } catch (_) {}
+    await OrderSoundService.playPipPipSound();
   }
 
   static Future<void> init() async {
@@ -155,21 +156,7 @@ class NotificationService {
     );
 
     // Konfigurasi audio global agar memutar di volume nada dering / notifikasi
-    try {
-      await AudioPlayer.global.setAudioContext(AudioContext(
-        android: const AudioContextAndroid(
-          isSpeakerphoneOn: true,
-          stayAwake: true,
-          contentType: AndroidContentType.sonification,
-          usageType: AndroidUsageType.notificationRingtone,
-          audioFocus: AndroidAudioFocus.gainTransientExclusive,
-        ),
-        iOS: AudioContextIOS(
-          category: AVAudioSessionCategory.ambient,
-          options: {AVAudioSessionOptions.mixWithOthers},
-        ),
-      ));
-    } catch (_) {}
+    await OrderSoundService.initAudioContext();
 
     const AndroidInitializationSettings initializationSettingsAndroid =
         AndroidInitializationSettings('@mipmap/ic_launcher');
@@ -232,8 +219,9 @@ class NotificationService {
 
     // Handle foreground messages
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-      // Putar nada dering resmi pelanggan saat ada notifikasi masuk di foreground
-      playAlertSound();
+      // Putar nada dering resmi pelanggan ("pip pip") saat ada notifikasi masuk di foreground
+      // serta tandai tahap pesanan agar polling HTTP tidak memicu bunyi ganda
+      OrderSoundService.handleFcmForeground(message.data);
 
       if (message.notification != null) {
         _showNotification(message.notification, message.data);
@@ -395,6 +383,12 @@ class NotificationService {
             visibility: NotificationVisibility.public,
             audioAttributesUsage: AudioAttributesUsage.notificationRingtone,
             ticker: title,
+          ),
+          iOS: const DarwinNotificationDetails(
+            presentAlert: true,
+            presentBadge: true,
+            presentSound: true,
+            presentBanner: true,
           ),
         ),
         payload: payload ?? '',

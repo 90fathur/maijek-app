@@ -7,6 +7,7 @@ import 'package:geolocator/geolocator.dart';
 import '../core/api_client.dart';
 import '../core/theme.dart';
 import '../core/proximity_alert_service.dart';
+import '../core/order_sound_service.dart';
 import 'auth_controller.dart';
 
 class HomeController extends GetxController {
@@ -282,6 +283,15 @@ class HomeController extends GetxController {
       }
 
       allActiveOrders.value = combinedList;
+      for (final item in combinedList) {
+        if (item is Map) {
+          OrderSoundService.onOrderStatusObserved(
+            family: (item['order_family'] ?? 'ride').toString(),
+            orderId: (item['id'] ?? '').toString(),
+            status: (item['status'] ?? '').toString(),
+          );
+        }
+      }
       _checkProximityAlertsForActiveOrders();
     } catch (e) {
       // Sinyal tersendat/timeout: Jangan reset state, pertahankan kartu agar tidak hilang tiba-tiba
@@ -291,11 +301,11 @@ class HomeController extends GetxController {
 
   /// Pengecekan Peringatan Suara Jarak Dekat Kurir (<= 100 Meter)
   void _checkProximityAlertsForActiveOrders() {
-    // 1. Cek Pesanan Food / Mart
+    // 1. Cek Pesanan Food / Mart (dekat rumah pelanggan saat sedang diantar)
     final fo = activeFoodOrder.value;
     if (fo != null) {
       final String st = (fo['status'] ?? '').toString().toLowerCase();
-      if (['delivering', 'in_progress', 'driver_at_merchant'].contains(st)) {
+      if (['delivering', 'in_progress'].contains(st)) {
         final dLat = double.tryParse(fo['driver_lat']?.toString() ?? '');
         final dLng = double.tryParse(fo['driver_lng']?.toString() ?? '');
         final tLat = double.tryParse(fo['delivery_lat']?.toString() ?? '');
@@ -308,6 +318,7 @@ class HomeController extends GetxController {
             driverLng: dLng,
             targetLat: tLat,
             targetLng: tLng,
+            phase: 'dropoff',
             driverName: fo['driver_name'],
             driverPlate: fo['driver_vehicle_plate'] ?? fo['vehicle_plate'],
           );
@@ -340,6 +351,7 @@ class HomeController extends GetxController {
           driverLng: dLng,
           targetLat: targetLat,
           targetLng: targetLng,
+          phase: st == 'accepted' ? 'pickup' : 'dropoff',
           driverName: ro['driver_name'],
           driverPlate: ro['vehicle_plate'],
         );

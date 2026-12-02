@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'dart:async';
 import '../core/api_client.dart';
+import '../core/order_sound_service.dart';
 import 'auth_controller.dart';
 import 'home_controller.dart';
 import '../views/wallet/insufficient_balance_sheet.dart';
@@ -903,6 +904,9 @@ class OrderController extends GetxController {
       if (rawResponse.statusCode == 201 || response['status'] == 201 || response['status'] == 200) {
         var orderId = response['data']['order_id'];
         var qris = response['data']?['qris'];
+        if (orderId != null) {
+          OrderSoundService.seedOrder('ride', orderId.toString(), 'pending');
+        }
         // Sinkronkan daftar pesanan aktif di HomeController
         if (Get.isRegistered<HomeController>()) {
           Get.find<HomeController>().checkActiveOrder();

@@ -1,0 +1,32 @@
+============================================================
+CATATAN RILIS GOOGLE PLAY CONSOLE - MAIJEK APP (PELANGGAN)
+============================================================
+Versi Aplikasi : v1.0.65
+Kode Rilis     : 70 (Versi Terbaru)
+File Bundle    : maijek_app_v1.0.65_70.aab
+Tanggal Rilis  : 2 Desember 2026
+
+------------------------------------------------------------
+DESKRIPSI SINGKAT / PROMOTIONAL TEXT (Maks. 80 Karakter)
+------------------------------------------------------------
+Audio notifikasi "pip pip" di tiap tahap & pembayaran otomatis Mai-Titip!
+
+------------------------------------------------------------
+CATATAN RILIS LENGKAP (BAHASA INDONESIA)
+------------------------------------------------------------
+Yang Baru di Versi 1.0.65:
+1. AUDIO NOTIFIKASI "PIP PIP" DI SEMUA TAHAP PESANAN 🔔:
+   - MaiRide, MaiCar, MaiTitip, MaiSend & MaiTani kini membunyikan audio resmi "pip pip" saat: driver menerima pesanan, driver sudah dekat titik jemput/toko, driver mulai mengantar, driver dekat tujuan pelanggan, hingga pesanan selesai.
+   - MaiFood & MaiMart kini membunyikan audio "pip pip" saat: merchant menerima/menyiapkan pesanan, driver menerima order, driver mulai mengantar ke lokasi, driver dekat rumah pelanggan, hingga selesai.
+   - Dilengkapi perlindungan anti-bunyi ganda dan dukungan notifikasi lokal iOS & Android.
+
+2. PEMOTONGAN OTOMATIS BELANJA REAL MAI-TITIP VIA MAI-PAY 💳:
+   - Saat menggunakan Mai-Pay dan saldo mencukupi, harga belanja real Mai-Titip otomatis dipotong tanpa tagihan tunai ke kurir, lengkap dengan tampilan status "LUNAS OTOMATIS VIA MAI-PAY" di layar pelacakan.
+
+------------------------------------------------------------
+--- TEKS SINGKAT UNTUK GOOGLE PLAY CONSOLE (What's New / Ada yang baru) ---
+Pembaruan v1.0.65:
+• Notifikasi audio "pip pip" otomatis di setiap tahap perjalanan & pesanan MaiFood/MaiMart/MaiTitip (terima, driver dekat, mulai jalan, dekat tujuan, hingga selesai).
+• Tampilan pelacakan Mai-Titip kini menampilkan status Lunas Otomatis Mai-Pay ketika saldo mencukupi untuk harga belanja real.
+• Peningkatan kestabilan audio dan notifikasi Android & iOS.
+============================================================

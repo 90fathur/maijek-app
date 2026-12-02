@@ -9,6 +9,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../core/api_client.dart';
 import '../core/theme.dart';
 import '../core/proximity_alert_service.dart';
+import '../core/order_sound_service.dart';
 import '../views/orders/order_tracking_view.dart';
 import 'auth_controller.dart';
 import 'home_controller.dart';
@@ -293,6 +294,14 @@ class FoodTrackingController extends GetxController with GetSingleTickerProvider
   }
 
   void _parseCoordinates(dynamic order) {
+    final String currentId = (order['id'] ?? orderId ?? '').toString();
+    final String currentStatus = (order['status'] ?? '').toString();
+    OrderSoundService.onOrderStatusObserved(
+      family: 'food',
+      orderId: currentId,
+      status: currentStatus,
+    );
+
     bool hasStaticPoints = false;
     if (order['merchant_lat'] != null && order['merchant_lng'] != null) {
       pickupLocation.value = LatLng(double.parse(order['merchant_lat'].toString()), double.parse(order['merchant_lng'].toString()));
@@ -310,10 +319,10 @@ class FoodTrackingController extends GetxController with GetSingleTickerProvider
       _updateDriverMarker();
     }
 
-    // Pengecekan Peringatan Suara Jarak Dekat Kurir (<= 100 Meter)
+    // Pengecekan Peringatan Suara Jarak Dekat Kurir ke Rumah Pelanggan (<= 100 Meter)
     if (driverLocation.value != null && dropoffLocation.value != null) {
       final String st = (order['status'] ?? '').toString().toLowerCase();
-      if (['delivering', 'in_progress', 'driver_at_merchant'].contains(st)) {
+      if (['delivering', 'in_progress'].contains(st)) {
         ProximityAlertService.checkAndTriggerProximityAlert(
           orderId: (order['id'] ?? orderId).toString(),
           orderType: (order['order_type'] ?? 'food').toString(),
@@ -321,6 +330,7 @@ class FoodTrackingController extends GetxController with GetSingleTickerProvider
           driverLng: driverLocation.value!.longitude,
           targetLat: dropoffLocation.value!.latitude,
           targetLng: dropoffLocation.value!.longitude,
+          phase: 'dropoff',
           driverName: order['driver_name'],
           driverPlate: order['driver_vehicle_plate'] ?? order['vehicle_plate'],
         );
@@ -825,6 +835,9 @@ class FoodTrackingController extends GetxController with GetSingleTickerProvider
       if (response.statusCode == 200) {
         final res = jsonDecode(response.body);
         final newOrderId = res['data']?['new_order_id'] ?? res['new_order_id'];
+        if (newOrderId != null) {
+          OrderSoundService.seedOrder('ride', newOrderId.toString(), 'pending');
+        }
 
         _timer?.cancel();
         _secondTimer?.cancel();

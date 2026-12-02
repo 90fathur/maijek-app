@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import '../core/api_client.dart';
+import '../core/order_sound_service.dart';
 import 'package:geolocator/geolocator.dart';
 import '../core/utils.dart';
 import 'auth_controller.dart';
@@ -592,6 +593,10 @@ class FoodController extends GetxController {
         currentMerchantId.value = '';
         appliedPromo.value = null;
         var data = json.decode(response.body);
+        final createdId = data['data']?['order_id'];
+        if (createdId != null) {
+          OrderSoundService.seedOrder('food', createdId.toString(), 'pending');
+        }
         if (Get.isRegistered<HomeController>()) {
           Get.find<HomeController>().checkActiveOrder();
         }
