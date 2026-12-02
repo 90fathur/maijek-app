@@ -1,0 +1,34 @@
+============================================================
+CATATAN RILIS GOOGLE PLAY CONSOLE - MAIJEK APP (PELANGGAN)
+============================================================
+Versi Aplikasi : v1.0.66
+Kode Rilis     : 71 (Versi Terbaru)
+File Bundle    : maijek_app_v1.0.66_71.aab
+Tanggal Rilis  : 2 Desember 2026
+
+------------------------------------------------------------
+DESKRIPSI SINGKAT / PROMOTIONAL TEXT (Maks. 80 Karakter)
+------------------------------------------------------------
+Perbaikan redaksi notifikasi MaiRide/MaiFood & audio saat kurir tiba di toko!
+
+------------------------------------------------------------
+CATATAN RILIS LENGKAP (BAHASA INDONESIA)
+------------------------------------------------------------
+Yang Baru di Versi 1.0.66:
+1. PENYEMPURNAAN REDAKSI NOTIFIKASI JARAK DEKAT PER LAYANAN 🔔:
+   - Memperbaiki teks peringatan jarak dekat agar sesuai jenis layanan: MaiRide/MaiCar kini menampilkan "Driver MaiRide / Driver MaiCar" (bukan lagi "Kurir Makanan").
+   - MaiFood, MaiMart, Mai-Titip, MaiTani, dan MaiSend masing-masing menampilkan sebutan dan keterangan yang tepat saat mendekati titik jemput maupun alamat tujuan.
+
+2. NOTIFIKASI & AUDIO SAAT KURIR DEKAT / TIBA DI TOKO / WARUNG 🏪:
+   - Menambahkan deteksi jarak dekat ke lokasi Resto/Toko/Warung dan memisahkan milestone "Kurir Tiba di Toko / Warung" (`driver_at_merchant`) agar notifikasi dan bunyi "pip pip" terpicu jelas saat kurir tiba di toko maupun di rumah pelanggan.
+
+3. PENYELARASAN LINTAS PLATFORM (ANDROID & iOS) 📱:
+   - Seluruh pembaruan audio "pip pip" 5 tahap dan rincian pelacakan Mai-Titip MaiPay otomatis siap untuk build Android & iOS.
+
+------------------------------------------------------------
+--- TEKS SINGKAT UNTUK GOOGLE PLAY CONSOLE (What's New / Ada yang baru) ---
+Pembaruan v1.0.66:
+• Redaksi notifikasi jarak dekat kini akurat sesuai layanan (Driver MaiRide/MaiCar, Kurir MaiFood/MaiMart/MaiTitip/MaiSend).
+• Peringatan & audio "pip pip" aktif saat kurir mendekati maupun tiba di Toko/Warung dan saat mendekati rumah pelanggan.
+• Penyempurnaan notifikasi lokal Android & iOS.
+============================================================

@@ -301,27 +301,45 @@ class HomeController extends GetxController {
 
   /// Pengecekan Peringatan Suara Jarak Dekat Kurir (<= 100 Meter)
   void _checkProximityAlertsForActiveOrders() {
-    // 1. Cek Pesanan Food / Mart (dekat rumah pelanggan saat sedang diantar)
+    // 1. Cek Pesanan Food / Mart (dekat toko/warung saat menjemput & dekat rumah pelanggan saat mengantar)
     final fo = activeFoodOrder.value;
     if (fo != null) {
       final String st = (fo['status'] ?? '').toString().toLowerCase();
-      if (['delivering', 'in_progress'].contains(st)) {
-        final dLat = double.tryParse(fo['driver_lat']?.toString() ?? '');
-        final dLng = double.tryParse(fo['driver_lng']?.toString() ?? '');
-        final tLat = double.tryParse(fo['delivery_lat']?.toString() ?? '');
-        final tLng = double.tryParse(fo['delivery_lng']?.toString() ?? '');
-        if (dLat != null && dLng != null && tLat != null && tLng != null) {
-          ProximityAlertService.checkAndTriggerProximityAlert(
-            orderId: fo['id'].toString(),
-            orderType: (fo['order_type'] ?? 'food').toString(),
-            driverLat: dLat,
-            driverLng: dLng,
-            targetLat: tLat,
-            targetLng: tLng,
-            phase: 'dropoff',
-            driverName: fo['driver_name'],
-            driverPlate: fo['driver_vehicle_plate'] ?? fo['vehicle_plate'],
-          );
+      final dLat = double.tryParse(fo['driver_lat']?.toString() ?? '');
+      final dLng = double.tryParse(fo['driver_lng']?.toString() ?? '');
+      if (dLat != null && dLng != null) {
+        if (['accepted', 'driver_assigned'].contains(st)) {
+          final mLat = double.tryParse(fo['merchant_lat']?.toString() ?? '');
+          final mLng = double.tryParse(fo['merchant_lng']?.toString() ?? '');
+          if (mLat != null && mLng != null) {
+            ProximityAlertService.checkAndTriggerProximityAlert(
+              orderId: fo['id'].toString(),
+              orderType: (fo['order_type'] ?? 'food').toString(),
+              driverLat: dLat,
+              driverLng: dLng,
+              targetLat: mLat,
+              targetLng: mLng,
+              phase: 'pickup',
+              driverName: fo['driver_name'],
+              driverPlate: fo['driver_vehicle_plate'] ?? fo['vehicle_plate'],
+            );
+          }
+        } else if (['delivering', 'in_progress'].contains(st)) {
+          final tLat = double.tryParse(fo['delivery_lat']?.toString() ?? '');
+          final tLng = double.tryParse(fo['delivery_lng']?.toString() ?? '');
+          if (tLat != null && tLng != null) {
+            ProximityAlertService.checkAndTriggerProximityAlert(
+              orderId: fo['id'].toString(),
+              orderType: (fo['order_type'] ?? 'food').toString(),
+              driverLat: dLat,
+              driverLng: dLng,
+              targetLat: tLat,
+              targetLng: tLng,
+              phase: 'dropoff',
+              driverName: fo['driver_name'],
+              driverPlate: fo['driver_vehicle_plate'] ?? fo['vehicle_plate'],
+            );
+          }
         }
       }
     }

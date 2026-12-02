@@ -69,8 +69,9 @@ class OrderSoundService {
       case 'driver_assigned':
       case 'accepted_by_driver':
       case 'accepted':
+        return 'driver_accepted'; // 2. Driver/Kurir menerima / menuju resto
       case 'driver_at_merchant':
-        return 'driver_accepted'; // 2. Driver menerima / menuju resto
+        return 'driver_at_merchant'; // Kurir tiba di toko / warung / resto
       case 'delivering':
       case 'in_progress':
         return 'delivering'; // 3. Pesanan diantar

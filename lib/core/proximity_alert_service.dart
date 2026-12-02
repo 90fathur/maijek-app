@@ -67,8 +67,8 @@ class ProximityAlertService {
           HapticFeedback.vibrate();
         } catch (_) {}
 
-        // 3. Tampilkan Banner Dialog / Notifikasi Visual di Layar
-        _showVisualAlert(
+        final copy = _buildCopy(
+          orderId: orderId,
           orderType: orderType,
           phase: phase,
           distanceMeters: distanceMeters,
@@ -76,14 +76,14 @@ class ProximityAlertService {
           driverPlate: driverPlate,
         );
 
+        // 3. Tampilkan Banner Dialog / Notifikasi Visual di Layar
+        _showVisualAlert(title: copy['title']!, body: copy['body']!);
+
         // 4. Notifikasi lokal bar status jika aplikasi berada di background
-        final bool isPickup = phase == 'pickup';
         try {
           NotificationService.showLocalAlert(
-            title: isPickup ? '🛵 Driver Sudah Dekat Titik Jemput!' : '🛵 Kurir Sudah Dekat Tujuan!',
-            body: isPickup
-                ? 'Driver berjarak ~${distanceMeters.round()} meter dari lokasi penjemputan/toko.'
-                : 'Kurir berjarak ~${distanceMeters.round()} meter dari lokasi Anda. Silakan bersiap menyambut kurir!',
+            title: copy['title']!,
+            body: copy['body']!,
             sound: 'courier_near',
             orderId: orderId,
           );
@@ -92,11 +92,8 @@ class ProximityAlertService {
         // 5. Catat ke Pesan Notifikasi (Kotak Masuk) & update UI reactive
         _recordProximityToInbox(
           orderId: orderId,
-          orderType: orderType,
-          phase: phase,
-          distanceMeters: distanceMeters,
-          driverName: driverName,
-          driverPlate: driverPlate,
+          title: copy['title']!,
+          body: copy['inboxBody']!,
         );
 
         return true;
@@ -108,23 +105,111 @@ class ProximityAlertService {
     return false;
   }
 
-  /// Catat notifikasi kurir dekat ke Kotak Masuk (Database & List Notifikasi In-App)
-  static void _recordProximityToInbox({
+  /// Bangun redaksi kalimat notifikasi jarak dekat sesuai jenis layanan & fase.
+  static Map<String, String> _buildCopy({
     required String orderId,
     required String orderType,
     required String phase,
     required double distanceMeters,
     String? driverName,
     String? driverPlate,
-  }) async {
+  }) {
+    final String ot = orderType.toLowerCase().trim();
     final bool isPickup = phase == 'pickup';
-    final title = isPickup ? '🛵 Driver Sudah Dekat Jemput!' : '🛵 Kurir Sudah Dekat!';
-    final dName = (driverName != null && driverName.isNotEmpty) ? ' ($driverName)' : '';
-    final dPlate = (driverPlate != null && driverPlate.isNotEmpty) ? ' [$driverPlate]' : '';
-    final body = isPickup
-        ? 'Driver$dName$dPlate pesanan #$orderId sudah berada di radius ~${distanceMeters.round()}m dari lokasi penjemputan/toko.'
-        : 'Kurir$dName$dPlate pesanan #$orderId sudah berada di radius ~${distanceMeters.round()}m dari lokasi Anda. Silakan bersiap menyambut kurir!';
+    final int distRound = distanceMeters.round();
+    final String dName = (driverName != null && driverName.isNotEmpty) ? ' ($driverName)' : '';
+    final String dPlate = (driverPlate != null && driverPlate.isNotEmpty) ? ' • $driverPlate' : '';
+    final String dPlateInbox = (driverPlate != null && driverPlate.isNotEmpty) ? ' [$driverPlate]' : '';
 
+    final bool isMart = ot.contains('mart');
+    final bool isFood = ot.contains('food');
+    final bool isTani = ot.contains('tani');
+    final bool isTitip = ot.contains('titip');
+    final bool isSend = ot.contains('send') || ot.contains('paket');
+    final bool isCar = !isFood && !isMart && !isTitip && !isTani && !isSend && (ot.contains('car') || ot.contains('mobil'));
+
+    late String title;
+    late String body;
+    late String inboxBody;
+
+    if (isFood) {
+      if (isPickup) {
+        title = '🏪 Kurir Tiba di Dekat Resto / Warung!';
+        body = 'Kurir MaiFood$dName sudah berada di sekitar resto/warung (±${distRound}m) untuk mengambil pesanan Anda.$dPlate';
+        inboxBody = 'Kurir MaiFood$dName$dPlateInbox pesanan #$orderId sudah tiba di sekitar resto/warung (±${distRound}m) untuk mengambil pesanan.';
+      } else {
+        title = '🍔 Kurir MaiFood Sudah Dekat!';
+        body = 'Kurir Makanan$dName sudah berjarak ±${distRound}m dari lokasi Anda. Silakan bersiap menerima pesanan!$dPlate';
+        inboxBody = 'Kurir MaiFood$dName$dPlateInbox pesanan #$orderId sudah berada ±${distRound}m dari lokasi Anda. Silakan bersiap menerima pesanan!';
+      }
+    } else if (isMart) {
+      if (isPickup) {
+        title = '🛒 Kurir Tiba di Dekat Toko / Warung!';
+        body = 'Kurir MaiMart$dName sudah berada di sekitar toko/warung (±${distRound}m) untuk mengambil belanjaan Anda.$dPlate';
+        inboxBody = 'Kurir MaiMart$dName$dPlateInbox pesanan #$orderId sudah tiba di sekitar toko/warung (±${distRound}m).';
+      } else {
+        title = '🛍️ Kurir Belanjaan Sudah Dekat!';
+        body = 'Kurir MaiMart$dName sudah berjarak ±${distRound}m dari lokasi Anda. Silakan bersiap menerima belanjaan!$dPlate';
+        inboxBody = 'Kurir MaiMart$dName$dPlateInbox pesanan #$orderId sudah berada ±${distRound}m dari lokasi Anda. Silakan bersiap menerima belanjaan!';
+      }
+    } else if (isTitip) {
+      if (isPickup) {
+        title = '🏪 Kurir Mai-Titip Dekat Toko / Warung!';
+        body = 'Kurir$dName sudah berada di sekitar toko/warung (±${distRound}m) untuk membelikan pesanan titipan Anda.$dPlate';
+        inboxBody = 'Kurir Mai-Titip$dName$dPlateInbox pesanan #$orderId sudah berada di sekitar toko/warung (±${distRound}m) untuk membelikan pesanan Anda.';
+      } else {
+        title = '🛍️ Kurir Mai-Titip Sudah Dekat!';
+        body = 'Kurir Titipan$dName berjarak ±${distRound}m dari lokasi Anda. Silakan bersiap menerima barang titipan!$dPlate';
+        inboxBody = 'Kurir Mai-Titip$dName$dPlateInbox pesanan #$orderId sudah berada ±${distRound}m dari lokasi Anda. Silakan bersiap menerima barang titipan!';
+      }
+    } else if (isTani) {
+      if (isPickup) {
+        title = '🌾 Kurir MaiTani Dekat Toko Tani!';
+        body = 'Kurir MaiTani$dName sudah dekat toko/kios tani (±${distRound}m) untuk membelikan pesanan Anda.$dPlate';
+        inboxBody = 'Kurir MaiTani$dName$dPlateInbox pesanan #$orderId sudah dekat toko/kios tani (±${distRound}m).';
+      } else {
+        title = '🌾 Kurir MaiTani Sudah Dekat!';
+        body = 'Kurir MaiTani$dName berjarak ±${distRound}m dari lokasi Anda. Silakan bersiap menerima pesanan!$dPlate';
+        inboxBody = 'Kurir MaiTani$dName$dPlateInbox pesanan #$orderId sudah berada ±${distRound}m dari lokasi Anda.';
+      }
+    } else if (isSend) {
+      if (isPickup) {
+        title = '📦 Kurir Paket Dekat Titik Jemput!';
+        body = 'Kurir MaiSend$dName berjarak ±${distRound}m dari lokasi penjemputan paket Anda.$dPlate';
+        inboxBody = 'Kurir MaiSend$dName$dPlateInbox pesanan #$orderId berjarak ±${distRound}m dari lokasi penjemputan paket.';
+      } else {
+        title = '📦 Kurir Paket Dekat Tujuan!';
+        body = 'Kurir MaiSend$dName berjarak ±${distRound}m dari alamat tujuan paket.$dPlate';
+        inboxBody = 'Kurir MaiSend$dName$dPlateInbox pesanan #$orderId berjarak ±${distRound}m dari alamat tujuan paket.';
+      }
+    } else {
+      // MaiRide & MaiCar (Pengemudi Penumpang)
+      final String driverTitle = isCar ? 'Driver MaiCar' : 'Driver MaiRide';
+      final String icon = isCar ? '🚗' : '🛵';
+      if (isPickup) {
+        title = '$icon $driverTitle Sudah Dekat!';
+        body = 'Driver$dName berjarak ±${distRound}m dari titik jemput Anda. Silakan bersiap menemui driver!$dPlate';
+        inboxBody = '$driverTitle$dName$dPlateInbox pesanan #$orderId berjarak ±${distRound}m dari titik jemput Anda. Silakan bersiap menemui driver!';
+      } else {
+        title = '$icon Sebentar Lagi Tiba di Tujuan!';
+        body = 'Perjalanan Anda bersama $driverTitle$dName hampir sampai tujuan (±${distRound}m lagi).$dPlate';
+        inboxBody = 'Perjalanan $driverTitle$dName$dPlateInbox pesanan #$orderId hampir tiba di tujuan (±${distRound}m lagi).';
+      }
+    }
+
+    return {
+      'title': title,
+      'body': body,
+      'inboxBody': inboxBody,
+    };
+  }
+
+  /// Catat notifikasi jarak dekat ke Kotak Masuk (Database & List Notifikasi In-App)
+  static void _recordProximityToInbox({
+    required String orderId,
+    required String title,
+    required String body,
+  }) async {
     // 1. Simpan ke database backend
     try {
       await ApiClient.post('/user/notifications/proximity', {
@@ -156,38 +241,13 @@ class ProximityAlertService {
 
   /// Tampilkan notifikasi banner visual di bagian atas layar
   static void _showVisualAlert({
-    required String orderType,
-    required String phase,
-    required double distanceMeters,
-    String? driverName,
-    String? driverPlate,
+    required String title,
+    required String body,
   }) {
-    final bool isPickup = phase == 'pickup';
-    String roleLabel = 'Kurir Makanan';
-    if (orderType.contains('ride') || orderType.contains('car') || orderType == 'motor' || orderType == 'mobil') {
-      roleLabel = isPickup ? 'Driver Penjemput' : 'Driver';
-    } else if (orderType.contains('mart')) {
-      roleLabel = 'Kurir Belanjaan';
-    } else if (orderType.contains('titip') || orderType.contains('tani')) {
-      roleLabel = isPickup ? 'Driver Titip (di Toko)' : 'Kurir Titip';
-    } else if (orderType.contains('send')) {
-      roleLabel = 'Kurir Paket';
-    }
-
-    final dName = (driverName != null && driverName.isNotEmpty) ? ' ($driverName)' : '';
-    final dPlate = (driverPlate != null && driverPlate.isNotEmpty) ? ' • $driverPlate' : '';
-    final String headline = isPickup
-        ? (orderType.contains('titip') || orderType.contains('tani')
-            ? '🛍️ $roleLabel Dekat Lokasi Belanja!'
-            : '🛵 $roleLabel Sudah Dekat!')
-        : '🛵 $roleLabel Sudah Dekat Tujuan!';
-
     if (Get.context != null) {
       Get.snackbar(
-        headline,
-        isPickup
-            ? '$roleLabel$dName berjarak ±${distanceMeters.round()} meter dari lokasi penjemputan.$dPlate'
-            : '$roleLabel$dName berjarak ±${distanceMeters.round()} meter dari lokasi Anda. Silakan bersiap menyambut kedatangan kurir!$dPlate',
+        title,
+        body,
         snackPosition: SnackPosition.TOP,
         backgroundColor: const Color(0xFF0E1B38),
         colorText: Colors.white,

@@ -164,7 +164,7 @@ class _FoodTrackingViewState extends State<FoodTrackingView> with SingleTickerPr
       case 'ready': return isMart ? 'Pesanan Siap Diambil' : 'Makanan Siap Diambil';
       case 'accepted': return isMart ? 'Driver Menuju Toko' : 'Driver Menuju Restoran';
       case 'driver_assigned': return isMart ? 'Driver Menuju Toko' : 'Driver Menuju Restoran';
-      case 'driver_at_merchant': return isMart ? 'Driver Sudah di Toko' : 'Driver Sudah di Restoran';
+      case 'driver_at_merchant': return isMart ? 'Kurir Tiba di Toko / Warung' : 'Kurir Tiba di Resto / Warung';
       case 'delivering': return 'Driver Mengantar Pesanan';
       case 'in_progress': return 'Driver Mengantar Pesanan';
       case 'delivered': return 'Pesanan Selesai';
@@ -188,7 +188,7 @@ class _FoodTrackingViewState extends State<FoodTrackingView> with SingleTickerPr
       case 'driver_assigned':
         return isMart ? 'Driver telah menerima dan menuju toko' : 'Driver telah menerima dan menuju restoran';
       case 'driver_at_merchant':
-        return isMart ? 'Driver sudah di toko menunggu pesanan' : 'Driver sudah di restoran menunggu makanan';
+        return isMart ? 'Kurir sudah tiba di toko/warung dan mengambil belanjaan Anda' : 'Kurir sudah tiba di resto/warung menunggu & mengambil pesanan Anda';
       case 'delivering':
       case 'in_progress':
         return 'Driver sedang mengantar pesanan ke lokasi Anda';
@@ -1936,7 +1936,7 @@ class _FoodTrackingViewState extends State<FoodTrackingView> with SingleTickerPr
         statusText = isMart ? 'Driver Menuju Toko' : 'Driver Menuju Restoran';
         break;
       case 'driver_at_merchant':
-        statusText = isMart ? 'Driver Tiba di Toko' : 'Driver Tiba di Restoran';
+        statusText = isMart ? 'Kurir Tiba di Toko / Warung' : 'Kurir Tiba di Resto / Warung';
         break;
       case 'delivering':
         statusText = isMart ? 'Belanjaan Sedang Diantar Driver ke Lokasi' : 'Makanan Sedang Diantar Driver ke Lokasi';

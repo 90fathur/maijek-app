@@ -319,10 +319,22 @@ class FoodTrackingController extends GetxController with GetSingleTickerProvider
       _updateDriverMarker();
     }
 
-    // Pengecekan Peringatan Suara Jarak Dekat Kurir ke Rumah Pelanggan (<= 100 Meter)
-    if (driverLocation.value != null && dropoffLocation.value != null) {
+    // Pengecekan Peringatan Suara Jarak Dekat Kurir (ke Toko/Warung maupun ke Rumah Pelanggan)
+    if (driverLocation.value != null) {
       final String st = (order['status'] ?? '').toString().toLowerCase();
-      if (['delivering', 'in_progress'].contains(st)) {
+      if (['accepted', 'driver_assigned'].contains(st) && pickupLocation.value != null) {
+        ProximityAlertService.checkAndTriggerProximityAlert(
+          orderId: (order['id'] ?? orderId).toString(),
+          orderType: (order['order_type'] ?? 'food').toString(),
+          driverLat: driverLocation.value!.latitude,
+          driverLng: driverLocation.value!.longitude,
+          targetLat: pickupLocation.value!.latitude,
+          targetLng: pickupLocation.value!.longitude,
+          phase: 'pickup',
+          driverName: order['driver_name'],
+          driverPlate: order['driver_vehicle_plate'] ?? order['vehicle_plate'],
+        );
+      } else if (['delivering', 'in_progress'].contains(st) && dropoffLocation.value != null) {
         ProximityAlertService.checkAndTriggerProximityAlert(
           orderId: (order['id'] ?? orderId).toString(),
           orderType: (order['order_type'] ?? 'food').toString(),
