@@ -203,7 +203,8 @@ class NotificationService {
     FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
 
     // Otomatis sinkronisasi token saat Firebase merotasi token baru
-    FirebaseMessaging.instance.onTokenRefresh.listen((newToken) {
+    FirebaseMessaging.instance.onTokenRefresh.listen((newToken) async {
+      await _subscribeDefaultTopics();
       try {
         if (Get.isRegistered<AuthController>()) {
           Get.find<AuthController>().updateFcmToken();
@@ -211,11 +212,8 @@ class NotificationService {
       } catch (_) {}
     });
 
-    // Subscribe ke topic broadcast umum agar broadcast instan seketika
-    try {
-      _firebaseMessaging.subscribeToTopic('all');
-      _firebaseMessaging.subscribeToTopic('users');
-    } catch (_) {}
+    // Subscribe ke topic broadcast umum (di iOS tunggu APNs token dulu tanpa menghambat launch UI)
+    _subscribeDefaultTopics();
 
     // Handle foreground messages
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
@@ -245,6 +243,12 @@ class NotificationService {
               visibility: NotificationVisibility.public,
               audioAttributesUsage: AudioAttributesUsage.notificationRingtone,
               ticker: message.data['title'],
+            ),
+            iOS: const DarwinNotificationDetails(
+              presentAlert: true,
+              presentBadge: true,
+              presentSound: true,
+              presentBanner: true,
             ),
           ),
           payload: message.data.toString(),
@@ -291,9 +295,51 @@ class NotificationService {
     }
   }
 
+  static bool _topicsSubscribed = false;
+
+  static Future<bool> _ensureApnsTokenReadyForIos({
+    int maxAttempts = 12,
+  }) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) {
+      return true;
+    }
+    for (int i = 0; i < maxAttempts; i++) {
+      try {
+        final apnsToken = await _firebaseMessaging.getAPNSToken();
+        if (apnsToken != null && apnsToken.isNotEmpty) {
+          return true;
+        }
+      } catch (_) {}
+      await Future.delayed(const Duration(milliseconds: 500));
+    }
+    debugPrint('[FCM] APNs token belum siap di iOS setelah $maxAttempts percobaan.');
+    return false;
+  }
+
+  static Future<void> _subscribeDefaultTopics() async {
+    if (_topicsSubscribed) return;
+    final apnsReady = await _ensureApnsTokenReadyForIos();
+    if (!apnsReady) return;
+
+    try {
+      await _firebaseMessaging.subscribeToTopic('all');
+      await _firebaseMessaging.subscribeToTopic('users');
+      _topicsSubscribed = true;
+      debugPrint('[FCM] Subscribed to topics: all, users');
+    } catch (e) {
+      debugPrint('[FCM] Topic subscribe error: $e');
+    }
+  }
+
   static Future<String?> getToken() async {
     try {
+      final apnsReady = await _ensureApnsTokenReadyForIos();
+      if (!apnsReady) return null;
+
       String? token = await _firebaseMessaging.getToken();
+      if (token != null && token.isNotEmpty) {
+        _subscribeDefaultTopics();
+      }
       debugPrint('[FCM] Token retrieved: $token');
       return token;
     } catch (e) {
