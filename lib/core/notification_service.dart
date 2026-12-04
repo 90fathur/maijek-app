@@ -6,6 +6,8 @@ import 'package:get/get.dart';
 import '../controllers/auth_controller.dart';
 import '../views/main/main_layout_view.dart';
 import '../controllers/notification_controller.dart';
+import '../controllers/order_tracking_controller.dart';
+import '../controllers/food_tracking_controller.dart';
 import 'order_sound_service.dart';
 
 @pragma('vm:entry-point')
@@ -220,6 +222,7 @@ class NotificationService {
       // Putar nada dering resmi pelanggan ("pip pip") saat ada notifikasi masuk di foreground
       // serta tandai tahap pesanan agar polling HTTP tidak memicu bunyi ganda
       OrderSoundService.handleFcmForeground(message.data);
+      _triggerActiveTrackingRefresh(message.data);
 
       if (message.notification != null) {
         _showNotification(message.notification, message.data);
@@ -269,6 +272,31 @@ class NotificationService {
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
       _handleNotificationClick(message.data.toString());
     });
+  }
+
+  static void _triggerActiveTrackingRefresh(Map<String, dynamic> data) {
+    final String incomingOrderId = (data['order_id'] ?? '').toString().trim();
+    if (incomingOrderId.isEmpty) return;
+
+    try {
+      if (Get.isRegistered<OrderTrackingController>()) {
+        final ctrl = Get.find<OrderTrackingController>();
+        if (ctrl.orderId == incomingOrderId) {
+          ctrl.refreshOrderNow();
+        }
+      }
+    } catch (_) {}
+
+    try {
+      if (Get.isRegistered<FoodTrackingController>()) {
+        final foodCtrl = Get.find<FoodTrackingController>();
+        final String activeFoodId =
+            (foodCtrl.orderId ?? foodCtrl.orderData['id'] ?? '').toString();
+        if (activeFoodId == incomingOrderId) {
+          foodCtrl.fetchOrderStatus();
+        }
+      }
+    } catch (_) {}
   }
 
   static void _handleNotificationClick(String? payload) {

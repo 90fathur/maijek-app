@@ -20,7 +20,17 @@ class OrderTrackingView extends StatefulWidget {
 class _OrderTrackingViewState extends State<OrderTrackingView> with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late OrderTrackingController trackingController;
+  Worker? _statusWorker;
   bool _isCardCollapsed = false;
+  bool _isCancelSheetOpen = false;
+
+  String _resolveServiceLabel(String serviceType, bool isCar) {
+    final s = serviceType.toLowerCase();
+    if (s.contains('titip')) return isCar ? 'MaiTitip Mobil' : 'MaiTitip';
+    if (s.contains('tani')) return isCar ? 'MaiTani Mobil' : 'MaiTani';
+    if (s.contains('send')) return isCar ? 'MaiSend Mobil' : 'MaiSend';
+    return isCar ? 'MaiCar' : 'MaiRide';
+  }
 
   @override
   void initState() {
@@ -39,6 +49,23 @@ class _OrderTrackingViewState extends State<OrderTrackingView> with SingleTicker
     }
     trackingController = Get.put(OrderTrackingController(orderId));
 
+    _statusWorker = ever<String>(trackingController.status, (st) {
+      if (st != 'pending' && _isCancelSheetOpen && mounted) {
+        _isCancelSheetOpen = false;
+        if (Get.isBottomSheetOpen ?? false) {
+          Get.back();
+        }
+        if (st == 'accepted') {
+          Get.snackbar(
+            'Driver Ditemukan!',
+            'Driver sudah menerima pesanan dan sedang menuju lokasi.',
+            backgroundColor: Colors.green.shade700,
+            colorText: Colors.white,
+          );
+        }
+      }
+    });
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (trackingController.paymentMethod.value == 'qris' &&
           trackingController.paymentStatus.value == 'unpaid') {
@@ -49,6 +76,7 @@ class _OrderTrackingViewState extends State<OrderTrackingView> with SingleTicker
 
   @override
   void dispose() {
+    _statusWorker?.dispose();
     _controller.dispose();
     if (Get.isRegistered<OrderTrackingController>()) {
       Get.delete<OrderTrackingController>(force: true);
@@ -328,7 +356,10 @@ class _OrderTrackingViewState extends State<OrderTrackingView> with SingleTicker
                       final rawV = (driver?['vehicle_type'] ?? trackingController.serviceType.value).toString().toLowerCase();
                       final bool isCar = rawV.contains('car') || rawV.contains('mobil');
                       final String vehicleType = isCar ? 'Mobil' : 'Motor';
-                      final String serviceLabel = isCar ? 'MaiCar' : 'MaiRide';
+                      final String serviceLabel = _resolveServiceLabel(
+                        trackingController.serviceType.value,
+                        isCar,
+                      );
                       final Color vehicleThemeColor = isCar ? const Color(0xFF0066CC) : AppTheme.primaryNavy;
                       String dName = driver?['name'] ?? 'Driver $serviceLabel';
                       String? dPhone = driver?['phone'];
@@ -652,6 +683,8 @@ class _OrderTrackingViewState extends State<OrderTrackingView> with SingleTicker
           width: double.infinity,
           child: OutlinedButton(
             onPressed: () {
+              if (trackingController.status.value != 'pending') return;
+              _isCancelSheetOpen = true;
               Get.bottomSheet(
                 Container(
                   padding: const EdgeInsets.all(24),
@@ -666,6 +699,7 @@ class _OrderTrackingViewState extends State<OrderTrackingView> with SingleTicker
                           title: Text(reason, style: const TextStyle(color: AppTheme.textMuted)),
                           leading: const Icon(Icons.cancel_outlined, color: Colors.red),
                           onTap: () {
+                            _isCancelSheetOpen = false;
                             Get.back();
                             trackingController.cancelOrder(reason);
                           },
@@ -674,7 +708,9 @@ class _OrderTrackingViewState extends State<OrderTrackingView> with SingleTicker
                     ],
                   ),
                 ),
-              );
+              ).whenComplete(() {
+                _isCancelSheetOpen = false;
+              });
             },
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 16),

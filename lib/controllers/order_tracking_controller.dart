@@ -34,6 +34,8 @@ class OrderTrackingController extends GetxController with GetSingleTickerProvide
 
   GoogleMapController? mapController;
   Timer? _pollingTimer;
+  bool _isFetchingOrder = false;
+  var isCancelling = false.obs;
 
   // Koordinat statis tujuan dan jemput
   LatLng? pickupLocation;
@@ -176,7 +178,12 @@ class OrderTrackingController extends GetxController with GetSingleTickerProvide
     });
   }
 
+  /// Pemicu refresh instan saat notifikasi FCM status driver diterima masuk di foreground.
+  Future<void> refreshOrderNow() => _fetchOrderData();
+
   Future<void> _fetchOrderData() async {
+    if (_isFetchingOrder) return;
+    _isFetchingOrder = true;
     try {
       final response = await ApiClient.get('/user/orders/track/$orderId?t=${DateTime.now().millisecondsSinceEpoch}');
       if (response.statusCode == 200) {
@@ -300,6 +307,8 @@ class OrderTrackingController extends GetxController with GetSingleTickerProvide
       }
     } catch (e) {
       debugPrint('Error tracking order: $e');
+    } finally {
+      _isFetchingOrder = false;
     }
   }
 
@@ -581,6 +590,8 @@ class OrderTrackingController extends GetxController with GetSingleTickerProvide
   }
 
   Future<void> cancelOrder(String reason) async {
+    if (isCancelling.value) return;
+    isCancelling.value = true;
     try {
       final response = await ApiClient.post('/user/orders/cancel', {
         'order_id': orderId,
@@ -593,9 +604,13 @@ class OrderTrackingController extends GetxController with GetSingleTickerProvide
       } else {
         var body = jsonDecode(response.body);
         Get.snackbar('Gagal', body['message'] ?? 'Gagal membatalkan pesanan', backgroundColor: Colors.red, colorText: Colors.white);
+        // Segera sinkronkan status terbaru (mis. driver baru saja menerima order di server)
+        await _fetchOrderData();
       }
     } catch (e) {
       debugPrint('Cancel error: $e');
+    } finally {
+      isCancelling.value = false;
     }
   }
 
