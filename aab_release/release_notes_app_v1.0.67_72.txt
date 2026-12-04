@@ -1,0 +1,31 @@
+============================================================
+CATATAN RILIS GOOGLE PLAY CONSOLE - MAIJEK APP (PELANGGAN)
+============================================================
+Versi Aplikasi : v1.0.67
+Kode Rilis     : 72 (Versi Terbaru)
+File Bundle    : maijek_app_v1.0.67_72.aab
+Tanggal Rilis  : 4 Desember 2026
+
+------------------------------------------------------------
+DESKRIPSI SINGKAT / PROMOTIONAL TEXT (Maks. 80 Karakter)
+------------------------------------------------------------
+Pengalihan MaiFood ke Mai-Titip kini lebih cepat (1 menit) & stabilitas iOS!
+
+------------------------------------------------------------
+CATATAN RILIS LENGKAP (BAHASA INDONESIA)
+------------------------------------------------------------
+Yang Baru di Versi 1.0.67:
+1. PENGALIHAN MAIFOOD KE MAI-TITIP KINI HANYA 1 MENIT ⚡:
+   - Memangkas masa tunggu konfirmasi restoran/toko dari 3 menit menjadi 1 menit (60 detik) sebelum pelanggan dapat langsung mengalihkan pesanan ke kurir Mai-Titip.
+   - Timer hitung mundur dan status kelayakan konversi kini disinkronkan secara dinamis dengan server serta menjaga alur pembayaran QRIS agar terverifikasi lunas sebelum dialihkan.
+
+2. OPTIMALISASI NOTIFIKASI PUSH LINTAS PLATFORM (ANDROID & iOS) 🔔:
+   - Penyempurnaan registrasi APNs dan sinkronisasi otomatis topik broadcast promosi serta notifikasi pesanan pada perangkat iOS tanpa mengganggu notifikasi Android.
+
+------------------------------------------------------------
+--- TEKS SINGKAT UNTUK GOOGLE PLAY CONSOLE (What's New / Ada yang baru) ---
+Pembaruan v1.0.67:
+• Masa tunggu pengalihan pesanan MaiFood/MaiMart ke Mai-Titip kini lebih cepat, cukup 1 menit jika resto belum merespons.
+• Penyempurnaan sinkronisasi timer konversi & validasi pembayaran QRIS.
+• Peningkatan keandalan notifikasi push promosi dan pesanan (Android & iOS).
+============================================================

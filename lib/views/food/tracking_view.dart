@@ -1161,8 +1161,8 @@ class _FoodTrackingViewState extends State<FoodTrackingView> with SingleTickerPr
                                     isUnpaidQris
                                         ? 'Ketuk di sini untuk scan QRIS. Pesanan akan otomatis diteruskan ke resto & dicarikan kurir setelah pembayaran lunas.'
                                         : (isMart
-                                            ? 'Mungkin butuh waktu 1–2 menit hingga pihak toko memeriksa stok & mengonfirmasi pesanan Anda.'
-                                            : 'Mungkin butuh waktu 1–2 menit hingga kasir resto memeriksa & mengonfirmasi pesanan Anda.'),
+                                            ? 'Mungkin butuh waktu sekitar 1 menit hingga pihak toko memeriksa stok & mengonfirmasi pesanan Anda.'
+                                            : 'Mungkin butuh waktu sekitar 1 menit hingga kasir resto memeriksa & mengonfirmasi pesanan Anda.'),
                                     style: const TextStyle(
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w500,
@@ -1182,8 +1182,10 @@ class _FoodTrackingViewState extends State<FoodTrackingView> with SingleTickerPr
                         ),
                       ),
                     ),
-                    const SizedBox(height: 10),
-                    _buildTitipConversionCard(context, order, isMart),
+                    if (!isUnpaidQris) ...[
+                      const SizedBox(height: 10),
+                      _buildTitipConversionCard(context, order, isMart),
+                    ],
                   ],
                   // Smart ETA Card or Cancellation Card
                   if (isCancelled)
@@ -1478,7 +1480,7 @@ class _FoodTrackingViewState extends State<FoodTrackingView> with SingleTickerPr
                   if (order['status'] == 'pending') ...[
                     const SizedBox(height: 16),
                     Obx(() {
-                      if (trackingController.canConvertToTitip.value) {
+                      if (!isUnpaidQris && trackingController.canConvertToTitip.value) {
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 10),
                           child: SizedBox(
@@ -1971,11 +1973,15 @@ class _FoodTrackingViewState extends State<FoodTrackingView> with SingleTickerPr
     return Obx(() {
       final bool canConvert = trackingController.canConvertToTitip.value;
       final int elapsed = trackingController.elapsedSeconds.value;
-      final int remainingSeconds = (180 - elapsed).clamp(0, 180);
+      final int delaySeconds = trackingController.convertTitipDelaySeconds.value;
+      final int remainingSeconds = (delaySeconds - elapsed).clamp(0, delaySeconds);
       final int mins = remainingSeconds ~/ 60;
       final int secs = remainingSeconds % 60;
       final String countdownStr = '${mins.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}';
-      final double progress = (elapsed / 180.0).clamp(0.0, 1.0);
+      final double progress = delaySeconds > 0 ? (elapsed / delaySeconds).clamp(0.0, 1.0) : 1.0;
+      final String delayLabel = delaySeconds % 60 == 0
+          ? '${delaySeconds ~/ 60} Menit'
+          : '$delaySeconds Detik';
 
       if (canConvert) {
         return Container(
@@ -2016,7 +2022,7 @@ class _FoodTrackingViewState extends State<FoodTrackingView> with SingleTickerPr
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          isMart ? 'Toko Belum Merespons (> 3 Menit)' : 'Resto Belum Merespons (> 3 Menit)',
+                          isMart ? 'Toko Belum Merespons (> $delayLabel)' : 'Resto Belum Merespons (> $delayLabel)',
                           style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.bold,
@@ -2075,7 +2081,7 @@ class _FoodTrackingViewState extends State<FoodTrackingView> with SingleTickerPr
         );
       }
 
-      // Jika masih dalam 3 menit pertama, tampilkan progress waktu tunggu ramah
+      // Jika masih dalam masa tunggu awal, tampilkan progress waktu tunggu ramah
       return Container(
         margin: const EdgeInsets.only(top: 4),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -2118,7 +2124,7 @@ class _FoodTrackingViewState extends State<FoodTrackingView> with SingleTickerPr
             ),
             const SizedBox(height: 4),
             Text(
-              'Jika resto belum merespons dalam 3 menit, Anda dapat mengalihkan pesanan ke Driver Mai-Titip.',
+              'Jika ${isMart ? 'toko' : 'resto'} belum merespons dalam ${delayLabel.toLowerCase()}, Anda dapat mengalihkan pesanan ke Driver Mai-Titip.',
               style: TextStyle(fontSize: 10, color: Colors.grey.shade600),
             ),
           ],

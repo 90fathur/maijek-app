@@ -23,6 +23,7 @@ class FoodTrackingController extends GetxController with GetSingleTickerProvider
 
   // Pelacakan Waktu Tunggu & Konversi ke Mai-Titip
   var elapsedSeconds = 0.obs;
+  var convertTitipDelaySeconds = 60.obs;
   var canConvertToTitip = false.obs;
   var isConvertingToTitip = false.obs;
 
@@ -114,7 +115,17 @@ class FoodTrackingController extends GetxController with GetSingleTickerProvider
       }
     }
 
-    if (elapsedSeconds.value >= 180 || orderData['can_convert_to_titip'] == true) {
+    if (orderData['convert_titip_delay_seconds'] != null) {
+      int serverDelay =
+          int.tryParse(orderData['convert_titip_delay_seconds'].toString()) ??
+          60;
+      if (serverDelay > 0) {
+        convertTitipDelaySeconds.value = serverDelay;
+      }
+    }
+
+    if (elapsedSeconds.value >= convertTitipDelaySeconds.value ||
+        orderData['can_convert_to_titip'] == true) {
       canConvertToTitip.value = true;
     } else {
       canConvertToTitip.value = false;
@@ -792,7 +803,7 @@ class FoodTrackingController extends GetxController with GetSingleTickerProvider
     }
   }
 
-  /// Mengalihkan pesanan MaiFood yang belum direspons resto (> 3 menit) langsung ke Mai-Titip (Jastip Kurir)
+  /// Mengalihkan pesanan MaiFood yang belum direspons resto (> 1 menit / dinamis) langsung ke Mai-Titip (Jastip Kurir)
   Future<void> convertToTitip() async {
     if (isConvertingToTitip.value) return;
     final targetId = orderId ?? orderData['id'];
