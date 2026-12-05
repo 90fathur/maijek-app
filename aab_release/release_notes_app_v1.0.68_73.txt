@@ -1,0 +1,32 @@
+============================================================
+CATATAN RILIS GOOGLE PLAY CONSOLE - MAIJEK APP (PELANGGAN)
+============================================================
+Versi Aplikasi : v1.0.68
+Kode Rilis     : 73 (Versi Terbaru)
+File Bundle    : maijek_app_v1.0.68_73.aab
+File APK       : maijek_app_v1.0.68_73.apk
+Tanggal Rilis  : 5 Desember 2026
+
+------------------------------------------------------------
+DESKRIPSI SINGKAT / PROMOTIONAL TEXT (Maks. 80 Karakter)
+------------------------------------------------------------
+Sinkronisasi cepat saat driver menerima order & perbaikan label layanan!
+
+------------------------------------------------------------
+CATATAN RILIS LENGKAP (BAHASA INDONESIA)
+------------------------------------------------------------
+Yang Baru di Versi 1.0.68:
+1. SINKRONISASI CEPAT SAAT DRIVER MENERIMA ORDER ⚡:
+   - Layar pelacakan pesanan kini langsung menyegarkan status seketika begitu notifikasi driver diterima masuk (tanpa menunggu jeda polling).
+   - Modal pilihan pembatalan otomatis tertutup begitu driver menerima pesanan agar tidak terjadi pembatalan tak sengaja setelah driver jalan.
+
+2. PERBAIKAN LABEL LAYANAN DI KARTU DRIVER 🛵:
+   - Memperbaiki label layanan pada kartu tracking agar MaiTitip, MaiTani, MaiSend, MaiCar, dan MaiRide tampil sesuai jenis pesanan.
+
+------------------------------------------------------------
+--- TEKS SINGKAT UNTUK GOOGLE PLAY CONSOLE (What's New / Ada yang baru) ---
+Pembaruan v1.0.68:
+• Pembaruan layar pelacakan instan begitu driver menerima pesanan.
+• Penutupan otomatis dialog pembatalan saat driver sudah masuk agar transaksi tetap aman.
+• Perbaikan label jenis layanan (MaiTitip/MaiSend/MaiTani/MaiCar/MaiRide) di kartu driver.
+============================================================
