@@ -25,27 +25,61 @@ class _RideViewState extends State<RideView> {
   final AuthController authController = Get.find<AuthController>();
   final OrderController orderController = Get.put(OrderController());
   GoogleMapController? mapController;
+  bool _hasReorderData = false;
+  late final TextEditingController _notesController;
 
   @override
   void initState() {
     super.initState();
-    orderController.reset(); // Pastikan state bersih untuk pesanan baru tanpa ganggu pesanan lain
-    if (widget.initialVehicle != null) {
-      orderController.selectedVehicle.value = widget.initialVehicle!;
+    _notesController = TextEditingController();
+    final args = Get.arguments;
+    final Map<String, dynamic>? reorder = (args is Map && args['reorder'] is Map)
+        ? Map<String, dynamic>.from(args['reorder'])
+        : null;
+
+    if (reorder != null) {
+      _hasReorderData = true;
+      _initReorderRide(reorder);
+    } else {
+      orderController.reset(); // Pastikan state bersih untuk pesanan baru tanpa ganggu pesanan lain
+      if (widget.initialVehicle != null) {
+        orderController.selectedVehicle.value = widget.initialVehicle!;
+      }
+      // Force picking state when opened
+      orderController.currentState.value = OrderState.selectingPickup;
     }
-    // Force picking state when opened
-    orderController.currentState.value = OrderState.selectingPickup;
     authController.fetchProfile(); // Refresh saldo
     orderController.startPollingNearbyDrivers();
   }
 
+  Future<void> _initReorderRide(Map<String, dynamic> reorder) async {
+    await orderController.applyReorderData(
+      reorder,
+      defaultVehicle: widget.initialVehicle ?? 'motor',
+    );
+    if (!mounted) return;
+    _notesController.text = orderController.notes.value;
+    if (orderController.pickupLocation.value.latitude != 0 &&
+        orderController.dropoffLocation.value.latitude != 0) {
+      final p = orderController.pickupLocation.value;
+      final d = orderController.dropoffLocation.value;
+      final bounds = LatLngBounds(
+        southwest: LatLng(p.latitude < d.latitude ? p.latitude : d.latitude, p.longitude < d.longitude ? p.longitude : d.longitude),
+        northeast: LatLng(p.latitude > d.latitude ? p.latitude : d.latitude, p.longitude > d.longitude ? p.longitude : d.longitude),
+      );
+      mapController?.animateCamera(CameraUpdate.newLatLngBounds(bounds, 90));
+    }
+  }
+
   @override
   void dispose() {
+    _notesController.dispose();
     orderController.stopPollingNearbyDrivers();
     super.dispose();
   }
 
   Future<void> _getUserLocation() async {
+    if (_hasReorderData) return;
     try {
       bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) return;
@@ -436,6 +470,7 @@ class _RideViewState extends State<RideView> {
           const SizedBox(height: 16),
           // Notes Field
           TextField(
+            controller: _notesController,
             onChanged: (val) => orderController.notes.value = val,
             decoration: InputDecoration(
               hintText: 'Catatan untuk driver (opsional)',

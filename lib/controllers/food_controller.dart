@@ -420,6 +420,139 @@ class FoodController extends GetxController {
     return total < 0 ? 0 : total;
   }
 
+  Future<bool> reorderFromHistory(Map<String, dynamic> order) async {
+    final int merchantId = int.tryParse((order['merchant_id'] ?? 0).toString()) ?? 0;
+    if (merchantId <= 0) {
+      Get.snackbar(
+        'Tidak Dapat Memesan Ulang',
+        'Data restoran untuk pesanan ini tidak tersedia.',
+        snackPosition: SnackPosition.TOP,
+        backgroundColor: Colors.orange.shade800,
+        colorText: Colors.white,
+      );
+      return false;
+    }
+
+    await fetchMerchantDetail(merchantId);
+    if (merchantDetail.isEmpty) {
+      return false;
+    }
+
+    final String mIdStr = merchantId.toString();
+    if (cart.isNotEmpty && currentMerchantId.value.isNotEmpty && currentMerchantId.value != mIdStr) {
+      bool confirmed = false;
+      await Get.defaultDialog(
+        title: 'Ganti Keranjang Restoran?',
+        titleStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+        middleText: 'Keranjang Anda berisi pesanan dari restoran lain. Ganti dengan pesanan ulang dari ${merchantDetail['name'] ?? 'restoran ini'}?',
+        textConfirm: 'Ya, Ganti',
+        textCancel: 'Batal',
+        confirmTextColor: Colors.white,
+        buttonColor: Colors.deepOrange,
+        onConfirm: () {
+          confirmed = true;
+          Get.back();
+        },
+      );
+      if (!confirmed) return false;
+    }
+
+    cart.clear();
+    currentMerchantId.value = mIdStr;
+    currentMerchantName.value = (merchantDetail['name'] ?? order['merchant_name'] ?? 'Restoran').toString();
+
+    final List<dynamic> oldItems = (order['items'] is List) ? List<dynamic>.from(order['items']) : [];
+    int addedCount = 0;
+    final List<String> unavailableItems = [];
+
+    for (final rawOld in oldItems) {
+      if (rawOld is! Map) continue;
+      final String oldMenuId = (rawOld['menu_id'] ?? '').toString();
+      final String oldName = (rawOld['menu_name'] ?? rawOld['name'] ?? '').toString().trim();
+      final int qty = (int.tryParse((rawOld['quantity'] ?? rawOld['qty'] ?? '1').toString()) ?? 1).clamp(1, 99);
+      final String itemNotes = (rawOld['notes'] ?? '').toString();
+
+      Map? matched;
+      for (final m in merchantMenus) {
+        if (m is Map && oldMenuId.isNotEmpty && m['id'].toString() == oldMenuId) {
+          matched = m;
+          break;
+        }
+      }
+      if (matched == null && oldName.isNotEmpty) {
+        for (final m in merchantMenus) {
+          if (m is Map && (m['name'] ?? '').toString().trim().toLowerCase() == oldName.toLowerCase()) {
+            matched = m;
+            break;
+          }
+        }
+      }
+
+      if (matched != null) {
+        final avail = matched['is_available'];
+        final bool isAvail = avail == null || avail == 1 || avail == '1' || avail == true;
+        if (isAvail) {
+          final double baseP = double.tryParse((matched['price'] ?? 0).toString()) ?? 0.0;
+          final double discP = double.tryParse((matched['discount_price'] ?? 0).toString()) ?? 0.0;
+          final double activePrice = discP > 0 ? discP : baseP;
+          final int existingIdx = cart.indexWhere((c) => c['menu_id'].toString() == matched!['id'].toString());
+          if (existingIdx >= 0) {
+            final updated = Map<String, dynamic>.from(cart[existingIdx]);
+            updated['quantity'] = (updated['quantity'] as int) + qty;
+            cart[existingIdx] = updated;
+          } else {
+            cart.add({
+              'menu_id': matched['id'],
+              'name': matched['name'],
+              'price': activePrice,
+              'original_price': baseP,
+              'quantity': qty,
+              'notes': itemNotes,
+              'photo': matched['photo'],
+            });
+          }
+          addedCount++;
+          continue;
+        }
+      }
+      if (oldName.isNotEmpty) unavailableItems.add(oldName);
+    }
+
+    final double dLat = double.tryParse((order['delivery_lat'] ?? 0).toString()) ?? 0.0;
+    final double dLng = double.tryParse((order['delivery_lng'] ?? 0).toString()) ?? 0.0;
+    final String dAddr = (order['dropoff_address'] ?? '').toString();
+    if (dLat != 0.0 && dLng != 0.0 && dAddr.isNotEmpty) {
+      setDeliveryLocation(dAddr, dLat, dLng);
+      deliveryAddressDetail.value = (order['delivery_address_detail'] ?? '').toString();
+    }
+
+    if (addedCount > 0) {
+      final extra = unavailableItems.isNotEmpty ? ' (${unavailableItems.length} menu tidak tersedia)' : '';
+      Get.snackbar(
+        '🛒 Siap Dipesan Ulang',
+        '$addedCount menu ditambahkan ke keranjang$extra. Cek keranjang untuk lanjut checkout.',
+        backgroundColor: Colors.green.shade800,
+        colorText: Colors.white,
+        snackPosition: SnackPosition.TOP,
+        duration: const Duration(seconds: 3),
+        margin: const EdgeInsets.all(12),
+        borderRadius: 12,
+      );
+    } else {
+      Get.snackbar(
+        'Menu Sebelumnya Tidak Tersedia',
+        'Menu dari pesanan lama sedang kosong/tidak aktif. Silakan pilih menu lain di restoran ini.',
+        backgroundColor: Colors.orange.shade800,
+        colorText: Colors.white,
+        snackPosition: SnackPosition.TOP,
+        duration: const Duration(seconds: 3),
+        margin: const EdgeInsets.all(12),
+        borderRadius: 12,
+      );
+    }
+    return true;
+  }
+
   void _addItemToCart(Map menu, int quantity, String notes) {
     double activePrice = (menu['discount_price'] != null && double.tryParse(menu['discount_price'].toString()) != null && double.parse(menu['discount_price'].toString()) > 0)
         ? double.parse(menu['discount_price'].toString())

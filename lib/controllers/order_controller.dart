@@ -940,6 +940,47 @@ class OrderController extends GetxController {
     }
   }
 
+  Future<void> applyReorderData(Map<String, dynamic> order, {required String defaultVehicle}) async {
+    reset();
+    final double pLat = double.tryParse((order['pickup_lat'] ?? 0).toString()) ?? 0.0;
+    final double pLng = double.tryParse((order['pickup_lng'] ?? 0).toString()) ?? 0.0;
+    final double dLat = double.tryParse((order['dropoff_lat'] ?? 0).toString()) ?? 0.0;
+    final double dLng = double.tryParse((order['dropoff_lng'] ?? 0).toString()) ?? 0.0;
+
+    String st = (order['service_type'] ?? defaultVehicle).toString().trim();
+    if (st == 'mobil' || st == 'car_premium' || st == 'mai_car') st = 'car';
+    if (st == 'mai_ride') st = 'motor';
+    if (st.isEmpty) st = defaultVehicle;
+    selectedVehicle.value = st;
+
+    notes.value = (order['notes'] ?? '').toString();
+    recipientName.value = (order['recipient_name'] ?? '').toString();
+    recipientPhone.value = (order['recipient_phone'] ?? '').toString();
+    itemDescription.value = (order['item_description'] ?? '').toString();
+    final w = (order['item_weight'] ?? '').toString();
+    if (w.isNotEmpty) itemWeight.value = w;
+    titipItemPrice.value = double.tryParse((order['titip_item_price'] ?? 0).toString()) ?? 0.0;
+
+    if (pLat != 0.0 && pLng != 0.0) {
+      final pLoc = LatLng(pLat, pLng);
+      pickupLocation.value = pLoc;
+      pickupAddress.value = (order['pickup_address'] ?? 'Lokasi Penjemputan').toString();
+      _updateMarker('pickup', pLoc, 'Penjemputan', BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueBlue));
+    }
+    if (dLat != 0.0 && dLng != 0.0) {
+      final dLoc = LatLng(dLat, dLng);
+      dropoffLocation.value = dLoc;
+      dropoffAddress.value = (order['dropoff_address'] ?? 'Lokasi Tujuan').toString();
+      _updateMarker('dropoff', dLoc, 'Tujuan', BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed));
+    }
+
+    if (pLat != 0.0 && pLng != 0.0 && dLat != 0.0 && dLng != 0.0) {
+      await calculateRoute();
+    } else if (pLat != 0.0 && pLng != 0.0) {
+      currentState.value = OrderState.selectingDropoff;
+    }
+  }
+
   void reset() {
     currentState.value = OrderState.idle;
     polylines.clear();

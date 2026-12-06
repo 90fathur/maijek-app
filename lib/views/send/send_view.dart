@@ -24,17 +24,62 @@ class _SendViewState extends State<SendView> {
   final AuthController authController = Get.find<AuthController>();
   final OrderController orderController = Get.put(OrderController());
   GoogleMapController? mapController;
+  bool _hasReorderData = false;
+  late final TextEditingController _recipientNameCtrl;
+  late final TextEditingController _recipientPhoneCtrl;
+  late final TextEditingController _itemDescCtrl;
 
   @override
   void initState() {
     super.initState();
-    orderController.reset(); // Pastikan state bersih untuk pesanan baru tanpa ganggu pesanan lain
-    // Force picking state when opened
-    orderController.currentState.value = OrderState.idle;
+    _recipientNameCtrl = TextEditingController();
+    _recipientPhoneCtrl = TextEditingController();
+    _itemDescCtrl = TextEditingController();
+
+    final args = Get.arguments;
+    final Map<String, dynamic>? reorder = (args is Map && args['reorder'] is Map)
+        ? Map<String, dynamic>.from(args['reorder'])
+        : null;
+
+    if (reorder != null) {
+      _hasReorderData = true;
+      _initReorderSend(reorder);
+    } else {
+      orderController.reset(); // Pastikan state bersih untuk pesanan baru tanpa ganggu pesanan lain
+      // Force picking state when opened
+      orderController.currentState.value = OrderState.idle;
+    }
     authController.fetchProfile(); // Refresh saldo
   }
 
+  Future<void> _initReorderSend(Map<String, dynamic> reorder) async {
+    await orderController.applyReorderData(reorder, defaultVehicle: 'mai_send_motor');
+    if (!mounted) return;
+    _recipientNameCtrl.text = orderController.recipientName.value;
+    _recipientPhoneCtrl.text = orderController.recipientPhone.value;
+    _itemDescCtrl.text = orderController.itemDescription.value;
+    if (orderController.pickupLocation.value.latitude != 0 &&
+        orderController.dropoffLocation.value.latitude != 0) {
+      final p = orderController.pickupLocation.value;
+      final d = orderController.dropoffLocation.value;
+      final bounds = LatLngBounds(
+        southwest: LatLng(p.latitude < d.latitude ? p.latitude : d.latitude, p.longitude < d.longitude ? p.longitude : d.longitude),
+        northeast: LatLng(p.latitude > d.latitude ? p.latitude : d.latitude, p.longitude > d.longitude ? p.longitude : d.longitude),
+      );
+      mapController?.animateCamera(CameraUpdate.newLatLngBounds(bounds, 100));
+    }
+  }
+
+  @override
+  void dispose() {
+    _recipientNameCtrl.dispose();
+    _recipientPhoneCtrl.dispose();
+    _itemDescCtrl.dispose();
+    super.dispose();
+  }
+
   Future<void> _getUserLocation() async {
+    if (_hasReorderData) return;
     try {
       bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) return;
@@ -384,6 +429,7 @@ class _SendViewState extends State<SendView> {
           
           // Formulir Pengiriman
           TextField(
+            controller: _recipientNameCtrl,
             onChanged: (val) => orderController.recipientName.value = val,
             decoration: InputDecoration(
               hintText: 'Nama Penerima',
@@ -396,6 +442,7 @@ class _SendViewState extends State<SendView> {
           ),
           const SizedBox(height: 8),
           TextField(
+            controller: _recipientPhoneCtrl,
             keyboardType: TextInputType.phone,
             onChanged: (val) => orderController.recipientPhone.value = val,
             decoration: InputDecoration(
@@ -409,6 +456,7 @@ class _SendViewState extends State<SendView> {
           ),
           const SizedBox(height: 8),
           TextField(
+            controller: _itemDescCtrl,
             onChanged: (val) => orderController.itemDescription.value = val,
             decoration: InputDecoration(
               hintText: 'Deskripsi Barang (Contoh: Dokumen / Makanan)',

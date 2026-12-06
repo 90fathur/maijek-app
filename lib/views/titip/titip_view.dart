@@ -31,6 +31,7 @@ class _TitipViewState extends State<TitipView> {
   int _geocodeSeq = 0;
   DateTime? _suppressCameraIdleUntil;
   LatLng? _lockedMapTarget;
+  bool _hasReorderData = false;
 
   // Step Wizard: 1 = Mau Pesan Apa?, 2 = Beli di Mana?, 3 = Diantar ke Mana?, 4 = Ringkasan & Cari Driver
   int _step = 1;
@@ -41,18 +42,50 @@ class _TitipViewState extends State<TitipView> {
   @override
   void initState() {
     super.initState();
-    // Reset state & pastikan kendaraan jastip motor
-    orderController.reset();
-    orderController.currentState.value = OrderState.idle;
-    orderController.selectedVehicle.value = 'mai_titip_motor';
-    orderController.fetchSettings(); // Tarik tarif jastip & sistem terbaru dari server
-    authController.fetchProfile(); // Refresh saldo
+    final args = Get.arguments;
+    final Map<String, dynamic>? reorder = (args is Map && args['reorder'] is Map)
+        ? Map<String, dynamic>.from(args['reorder'])
+        : null;
 
+    if (reorder != null) {
+      _hasReorderData = true;
+      orderController.fetchSettings();
+      authController.fetchProfile();
+      _initReorderTitip(reorder);
+    } else {
+      // Reset state & pastikan kendaraan jastip motor
+      orderController.reset();
+      orderController.currentState.value = OrderState.idle;
+      orderController.selectedVehicle.value = 'mai_titip_motor';
+      orderController.fetchSettings(); // Tarik tarif jastip & sistem terbaru dari server
+      authController.fetchProfile(); // Refresh saldo
+
+      _itemDescController.text = orderController.itemDescription.value;
+      if (orderController.titipItemPrice.value > 0) {
+        _itemPriceController.text = orderController.titipItemPrice.value.toInt().toString();
+      }
+      _placeDetailController.text = orderController.notes.value;
+    }
+  }
+
+  Future<void> _initReorderTitip(Map<String, dynamic> reorder) async {
+    await orderController.applyReorderData(reorder, defaultVehicle: 'mai_titip_motor');
+    if (!mounted) return;
     _itemDescController.text = orderController.itemDescription.value;
     if (orderController.titipItemPrice.value > 0) {
       _itemPriceController.text = orderController.titipItemPrice.value.toInt().toString();
     }
     _placeDetailController.text = orderController.notes.value;
+
+    if (orderController.pickupLocation.value.latitude != 0 &&
+        orderController.dropoffLocation.value.latitude != 0) {
+      orderController.updatePickupMarker();
+      orderController.updateDropoffMarker();
+      setState(() {
+        _step = 4;
+      });
+      _fitRouteBounds();
+    }
   }
 
   @override
@@ -65,6 +98,7 @@ class _TitipViewState extends State<TitipView> {
   }
 
   Future<void> _getUserLocation() async {
+    if (_hasReorderData) return;
     try {
       bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) return;

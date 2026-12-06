@@ -6,7 +6,12 @@ import 'package:shimmer/shimmer.dart';
 import '../../core/theme.dart';
 import '../../core/api_client.dart';
 import '../../controllers/auth_controller.dart';
+import '../../controllers/food_controller.dart';
+import '../../controllers/mart_controller.dart';
 import '../../core/utils.dart';
+import '../food/merchant_detail_view.dart';
+import '../mart/mart_shop_detail_view.dart';
+import '../ride/ride_view.dart';
 import '../wallet/qris_payment_sheet.dart';
 
 class OrderHistoryView extends StatefulWidget {
@@ -20,6 +25,7 @@ class _OrderHistoryViewState extends State<OrderHistoryView> {
   final AuthController _authController = Get.find<AuthController>();
   bool _isLoading = true;
   List<dynamic> _orders = [];
+  String? _reorderingKey;
 
   @override
   void initState() {
@@ -64,6 +70,61 @@ class _OrderHistoryViewState extends State<OrderHistoryView> {
       }
     } catch (e) {
       Get.snackbar('Error', 'Gagal mengunduh struk');
+    }
+  }
+
+  Future<void> _handleReorder(dynamic rawOrder) async {
+    if (rawOrder is! Map || _reorderingKey != null) return;
+    final Map<String, dynamic> order = Map<String, dynamic>.from(rawOrder);
+    final String key = '${order['type'] ?? 'ride'}_${order['id']}';
+
+    setState(() => _reorderingKey = key);
+    try {
+      if (order['type'] == 'food') {
+        final bool isMart = (order['order_type'] ?? '').toString().toLowerCase() == 'mart';
+        if (isMart) {
+          final martCtrl = Get.isRegistered<MartController>()
+              ? Get.find<MartController>()
+              : Get.put(MartController());
+          final ok = await martCtrl.reorderFromHistory(order);
+          final int mId = int.tryParse((order['merchant_id'] ?? 0).toString()) ?? 0;
+          if (ok && mId > 0) {
+            Get.to(() => MartShopDetailView(merchantId: mId));
+          }
+        } else {
+          final foodCtrl = Get.isRegistered<FoodController>()
+              ? Get.find<FoodController>()
+              : Get.put(FoodController());
+          final ok = await foodCtrl.reorderFromHistory(order);
+          if (ok) {
+            Get.to(() => MerchantDetailView());
+          }
+        }
+        return;
+      }
+
+      final String st = (order['service_type'] ?? '').toString().toLowerCase();
+      if (st.startsWith('mai_titip')) {
+        Get.toNamed('/titip', arguments: {'reorder': order});
+      } else if (st.startsWith('mai_tani')) {
+        Get.toNamed('/tani', arguments: {'reorder': order});
+      } else if (st.startsWith('mai_send')) {
+        Get.toNamed('/send', arguments: {'reorder': order});
+      } else {
+        Get.to(() => const RideView(), arguments: {'reorder': order});
+      }
+    } catch (e) {
+      Get.snackbar(
+        'Gagal Memesan Ulang',
+        'Terjadi kendala saat menyiapkan pesanan ulang. Silakan coba lagi.',
+        snackPosition: SnackPosition.TOP,
+        backgroundColor: Colors.red.shade700,
+        colorText: Colors.white,
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _reorderingKey = null);
+      }
     }
   }
 
@@ -245,6 +306,10 @@ class _OrderHistoryViewState extends State<OrderHistoryView> {
         typeLabel = st == 'mai_titip_mobil' ? 'Mai-Titip Mobil' : 'Mai-Titip Motor';
         typeIcon = st == 'mai_titip_mobil' ? Icons.directions_car : Icons.shopping_bag;
         typeColor = Colors.purpleAccent;
+      } else if (st.startsWith('mai_tani')) {
+        typeLabel = st == 'mai_tani_mobil' ? 'Mai-Tani Mobil' : 'Mai-Tani Motor';
+        typeIcon = Icons.agriculture_rounded;
+        typeColor = const Color(0xFF15803D);
       }
     }
 
@@ -608,9 +673,35 @@ class _OrderHistoryViewState extends State<OrderHistoryView> {
                       ),
                     )
                   ],
-                  // Chat CS Button for completed or cancelled orders
+                  // Tombol Pesan Lagi (1-Tap Re-Order) & Bantuan CS untuk pesanan selesai/batal
                   if (status == 'completed' || status == 'cancelled') ...[
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: _reorderingKey != null ? null : () => _handleReorder(order),
+                        icon: _reorderingKey == '${order['type'] ?? 'ride'}_${order['id']}'
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                              )
+                            : const Icon(Icons.replay_rounded, color: Colors.white, size: 18),
+                        label: Text(
+                          _reorderingKey == '${order['type'] ?? 'ride'}_${order['id']}'
+                              ? 'Menyiapkan Pesanan...'
+                              : 'Pesan Lagi',
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: typeColor,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          padding: const EdgeInsets.symmetric(vertical: 11),
+                          elevation: 0,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
                     SizedBox(
                       width: double.infinity,
                       child: TextButton.icon(
