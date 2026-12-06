@@ -9,6 +9,7 @@ import '../../controllers/auth_controller.dart';
 import '../promo/promo_modal.dart';
 import '../../controllers/order_controller.dart';
 import '../../widgets/quick_destination_chips.dart';
+import '../../widgets/nearby_driver_status_pill.dart';
 import '../home/location_search_view.dart';
 import '../wallet/topup_view.dart';
 import '../wallet/insufficient_balance_sheet.dart';
@@ -67,6 +68,7 @@ class _TitipViewState extends State<TitipView> {
       }
       _placeDetailController.text = orderController.notes.value;
     }
+    orderController.startPollingNearbyDrivers();
   }
 
   Future<void> _initReorderTitip(Map<String, dynamic> reorder) async {
@@ -91,6 +93,7 @@ class _TitipViewState extends State<TitipView> {
 
   @override
   void dispose() {
+    orderController.stopPollingNearbyDrivers();
     _isMapDragging.dispose();
     _itemDescController.dispose();
     _itemPriceController.dispose();
@@ -410,11 +413,23 @@ class _TitipViewState extends State<TitipView> {
               );
             }),
 
-          // 3. Floating App Bar (Back Button)
+          // 3. Floating App Bar (Back Button + Nearby Driver Status)
           Positioned(
             top: MediaQuery.of(context).padding.top + 16,
             left: 16,
-            child: _buildBackButton(),
+            right: 16,
+            child: Row(
+              children: [
+                _buildBackButton(),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: NearbyDriverStatusPill(orderController: orderController),
+                  ),
+                ),
+              ],
+            ),
           ),
 
           // 4. My Location FAB

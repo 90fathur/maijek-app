@@ -8,6 +8,7 @@ import '../core/utils.dart';
 import 'auth_controller.dart';
 import 'home_controller.dart';
 import '../views/wallet/insufficient_balance_sheet.dart';
+import '../widgets/long_distance_warning_dialog.dart';
 
 class MartCategoryItem {
   final String id;
@@ -693,6 +694,16 @@ class MartController extends GetxController {
         duration: const Duration(seconds: 4),
       );
       return false;
+    }
+
+    if (distance > 25.0) {
+      final confirmed = await confirmLongDistanceOrder(
+        distanceKm: distance,
+        originAddress: (merchantDetail['name'] ?? currentMerchantName.value).toString(),
+        destinationAddress: address,
+        estimatedFee: calculateDeliveryFee(selectedVehicleType.value),
+      );
+      if (!confirmed) return false;
     }
 
     isLoading.value = true;

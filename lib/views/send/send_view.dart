@@ -9,6 +9,7 @@ import '../../controllers/auth_controller.dart';
 import '../promo/promo_modal.dart';
 import '../../controllers/order_controller.dart';
 import '../../widgets/quick_destination_chips.dart';
+import '../../widgets/nearby_driver_status_pill.dart';
 import '../home/location_search_view.dart';
 import '../home/map_picker_view.dart';
 import '../wallet/topup_view.dart';
@@ -51,6 +52,7 @@ class _SendViewState extends State<SendView> {
       orderController.currentState.value = OrderState.idle;
     }
     authController.fetchProfile(); // Refresh saldo
+    orderController.startPollingNearbyDrivers();
   }
 
   Future<void> _initReorderSend(Map<String, dynamic> reorder) async {
@@ -73,6 +75,7 @@ class _SendViewState extends State<SendView> {
 
   @override
   void dispose() {
+    orderController.stopPollingNearbyDrivers();
     _recipientNameCtrl.dispose();
     _recipientPhoneCtrl.dispose();
     _itemDescCtrl.dispose();
@@ -161,11 +164,23 @@ class _SendViewState extends State<SendView> {
               polylines: Set<Polyline>.of(orderController.polylines.values),
             )),
 
-          // 2. Floating App Bar (Back Button)
+          // 2. Floating App Bar (Back Button + Nearby Driver Status)
           Positioned(
             top: MediaQuery.of(context).padding.top + 16,
             left: 16,
-            child: _buildBackButton(),
+            right: 16,
+            child: Row(
+              children: [
+                _buildBackButton(),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: NearbyDriverStatusPill(orderController: orderController),
+                  ),
+                ),
+              ],
+            ),
           ),
 
           // 3. My Location FAB

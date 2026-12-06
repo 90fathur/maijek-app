@@ -6,6 +6,7 @@ import 'dart:async';
 import '../core/api_client.dart';
 import '../core/order_sound_service.dart';
 import '../core/saved_places_helper.dart';
+import '../widgets/long_distance_warning_dialog.dart';
 import 'auth_controller.dart';
 import 'home_controller.dart';
 import '../views/wallet/insufficient_balance_sheet.dart';
@@ -215,6 +216,22 @@ class OrderController extends GetxController {
   BitmapDescriptor? carIcon;
   Timer? _nearbyTimer;
   var nearbyDrivers = <dynamic>[].obs;
+  var hasFetchedNearbyDrivers = false.obs;
+
+  bool get isSelectedVehicleCar =>
+      selectedVehicle.value == 'car' ||
+      selectedVehicle.value == 'mai_send_mobil' ||
+      selectedVehicle.value == 'mai_titip_mobil' ||
+      selectedVehicle.value == 'mai_tani_mobil';
+
+  bool _driverMatchesSelectedVehicle(dynamic d) {
+    final vType = (d is Map ? (d['vehicle_type'] ?? '') : '').toString().toLowerCase();
+    final bool isCar = vType == 'mobil' || vType == 'car' || vType == 'car_premium';
+    return isSelectedVehicleCar ? isCar : !isCar;
+  }
+
+  int get nearbyMatchingDriversCount =>
+      nearbyDrivers.where(_driverMatchesSelectedVehicle).length;
 
   /// Mendapatkan estimasi durasi cerdas (contoh: "12 mnt" atau "15 mnt")
   String getEstimatedDuration(String vehicleType) {
@@ -342,17 +359,21 @@ class OrderController extends GetxController {
 
   Future<void> fetchNearbyDrivers() async {
     try {
-      final lat = pickupLocation.value.latitude;
-      final lng = pickupLocation.value.longitude;
+      final double lat = pickupLocation.value.latitude != 0
+          ? pickupLocation.value.latitude
+          : dropoffLocation.value.latitude;
+      final double lng = pickupLocation.value.longitude != 0
+          ? pickupLocation.value.longitude
+          : dropoffLocation.value.longitude;
       if (lat == 0 || lng == 0) return;
 
-      final bool wantCar = selectedVehicle.value == 'car' || selectedVehicle.value == 'mai_send_mobil' || selectedVehicle.value == 'mai_titip_mobil' || selectedVehicle.value == 'mai_tani_mobil';
-      final vTypeParam = wantCar ? 'mobil' : 'motor';
+      final vTypeParam = isSelectedVehicleCar ? 'mobil' : 'motor';
 
       final res = await ApiClient.get('/user/drivers/nearby?lat=$lat&lng=$lng&vehicle_type=$vTypeParam');
       if (res.statusCode == 200) {
         final body = jsonDecode(res.body);
         nearbyDrivers.value = body['data'] ?? [];
+        hasFetchedNearbyDrivers.value = true;
         _updateDriverMarkers();
       }
     } catch(e) {
@@ -370,22 +391,15 @@ class OrderController extends GetxController {
       }
     });
 
-    final bool wantCar = selectedVehicle.value == 'car' || selectedVehicle.value == 'mai_send_mobil' || selectedVehicle.value == 'mai_titip_mobil' || selectedVehicle.value == 'mai_tani_mobil';
-    final bool wantMotor = selectedVehicle.value == 'motor' || selectedVehicle.value == 'mai_send_motor' || selectedVehicle.value == 'mai_titip_motor' || selectedVehicle.value == 'mai_tani_motor';
-
     for (var d in nearbyDrivers) {
       final markerId = MarkerId('driver_${d['id']}');
       final lat = double.tryParse(d['latitude'].toString()) ?? 0.0;
       final lng = double.tryParse(d['longitude'].toString()) ?? 0.0;
       
       if (lat != 0.0 && lng != 0.0) {
-        // Tentukan apakah kendaraan mobil atau motor
+        if (!_driverMatchesSelectedVehicle(d)) continue;
         final vType = (d['vehicle_type'] ?? '').toString().toLowerCase();
         final bool isCar = vType == 'mobil' || vType == 'car' || vType == 'car_premium';
-
-        // Filter kendaraan agar sesuai dengan pilihan kendaraan pelanggan
-        if (wantCar && !isCar) continue;
-        if (wantMotor && isCar) continue;
 
         final newPosition = LatLng(lat, lng);
         double rotation = 0.0;
@@ -799,7 +813,7 @@ class OrderController extends GetxController {
     polylines[id] = polyline;
   }
 
-  Future<void> createOrder() async {
+  Future<void> createOrder({bool skipDistanceWarning = false}) async {
     // Cegah double submit jika pesanan sedang diproses
     if (isLoading.value) return;
 
@@ -841,7 +855,7 @@ class OrderController extends GetxController {
           requiredAmount: orderPrice,
           onPayCash: () {
             paymentMethod.value = 'cash';
-            createOrder();
+            createOrder(skipDistanceWarning: skipDistanceWarning);
           },
         );
         return;
@@ -873,6 +887,16 @@ class OrderController extends GetxController {
         );
         return;
       }
+    }
+
+    if (!skipDistanceWarning && distanceKm.value > 25.0) {
+      final confirmed = await confirmLongDistanceOrder(
+        distanceKm: distanceKm.value,
+        originAddress: pickupAddress.value,
+        destinationAddress: dropoffAddress.value,
+        estimatedFee: price.value,
+      );
+      if (!confirmed) return;
     }
 
     isLoading.value = true;
@@ -926,7 +950,7 @@ class OrderController extends GetxController {
           requiredAmount: price.value.toDouble(),
           onPayCash: () {
             paymentMethod.value = 'cash';
-            createOrder();
+            createOrder(skipDistanceWarning: skipDistanceWarning);
           },
         );
       } else if (response['message']?.contains('aktif') == true) {
@@ -993,6 +1017,7 @@ class OrderController extends GetxController {
     dropoffAddress.value = '';
     appliedPromo.value = '';
     discount.value = 0;
+    hasFetchedNearbyDrivers.value = false;
   }
 
   List<LatLng> _decodePolyline(String polyline) {
