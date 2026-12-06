@@ -28,7 +28,9 @@ class _TitipViewState extends State<TitipView> {
   LatLng? _currentMapCenter;
   final ValueNotifier<bool> _isMapDragging = ValueNotifier<bool>(false);
   String _storeNameFromDb = '';
-  bool _isGeocodingAddress = false;
+  int _geocodeSeq = 0;
+  DateTime? _suppressCameraIdleUntil;
+  LatLng? _lockedMapTarget;
 
   // Step Wizard: 1 = Mau Pesan Apa?, 2 = Beli di Mana?, 3 = Diantar ke Mana?, 4 = Ringkasan & Cari Driver
   int _step = 1;
@@ -90,7 +92,7 @@ class _TitipViewState extends State<TitipView> {
       
       // Geser peta fokus langsung ke koordinat pemesan jika toko belum ditentukan
       if (mounted && orderController.pickupLocation.value.latitude == 0) {
-        mapController?.animateCamera(CameraUpdate.newLatLngZoom(userLatLng, 16));
+        _moveCameraProgrammatically(userLatLng, zoom: 16);
       }
     } catch (e) {
       debugPrint("Gagal mengambil lokasi GPS: $e");
@@ -114,6 +116,13 @@ class _TitipViewState extends State<TitipView> {
     }
   }
 
+  void _moveCameraProgrammatically(LatLng target, {double zoom = 17}) {
+    _currentMapCenter = target;
+    _lockedMapTarget = target;
+    _suppressCameraIdleUntil = DateTime.now().add(const Duration(milliseconds: 1500));
+    mapController?.animateCamera(CameraUpdate.newLatLngZoom(target, zoom));
+  }
+
   void _onCameraMove(CameraPosition position) {
     _currentMapCenter = position.target;
     if (!_isMapDragging.value) {
@@ -127,41 +136,65 @@ class _TitipViewState extends State<TitipView> {
     }
     if (_currentMapCenter == null) return;
 
-    final state = orderController.currentState.value;
-    if (state == OrderState.idle) {
-      orderController.pickupLocation.value = _currentMapCenter!;
-      // Jika tidak ada nama toko khusus dari database/modal, reverse-geocode alamatnya
-      if (_storeNameFromDb.isEmpty) {
-        _reverseGeocodeCenter(isPickup: true);
+    // Hanya sinkronkan koordinat dari pin tengah saat berada di Langkah 2 (Toko) atau Langkah 3 (Tujuan)
+    if (_step != 2 && _step != 3) return;
+
+    // Abaikan camera idle yang dipicu animasi programatis dari pilihan modal / pencarian / perpindahan step
+    if (_suppressCameraIdleUntil != null && DateTime.now().isBefore(_suppressCameraIdleUntil!)) {
+      return;
+    }
+    if (_lockedMapTarget != null) {
+      final distFromLocked = Geolocator.distanceBetween(
+        _currentMapCenter!.latitude,
+        _currentMapCenter!.longitude,
+        _lockedMapTarget!.latitude,
+        _lockedMapTarget!.longitude,
+      );
+      if (distFromLocked < 35.0) {
+        return;
       }
-    } else if (state == OrderState.selectingDropoff) {
-      orderController.dropoffLocation.value = _currentMapCenter!;
-      _reverseGeocodeCenter(isPickup: false);
+      _lockedMapTarget = null;
+    }
+
+    final state = orderController.currentState.value;
+    if (_step == 2 && state == OrderState.idle) {
+      final target = _currentMapCenter!;
+      // Geser manual oleh pengguna -> reset nama toko lama agar koordinat & teks alamat selalu sejalan
+      _storeNameFromDb = '';
+      orderController.pickupLocation.value = target;
+      _reverseGeocodeCenter(isPickup: true, targetPoint: target);
+    } else if (_step == 3 && state == OrderState.selectingDropoff) {
+      final target = _currentMapCenter!;
+      orderController.dropoffLocation.value = target;
+      _reverseGeocodeCenter(isPickup: false, targetPoint: target);
     }
   }
 
-  Future<void> _reverseGeocodeCenter({required bool isPickup}) async {
-    if (_isGeocodingAddress || _currentMapCenter == null) return;
-    _isGeocodingAddress = true;
+  Future<void> _reverseGeocodeCenter({required bool isPickup, LatLng? targetPoint}) async {
+    final target = targetPoint ?? _currentMapCenter;
+    if (target == null) return;
+    final int seq = ++_geocodeSeq;
     try {
-      String addr = await orderController.getAddressFromLatLng(_currentMapCenter!);
-      if (mounted) {
+      String addr = await orderController.getAddressFromLatLng(target);
+      if (mounted && seq == _geocodeSeq) {
         if (isPickup) {
+          orderController.pickupLocation.value = target;
           orderController.pickupAddress.value = addr;
         } else {
+          orderController.dropoffLocation.value = target;
           orderController.dropoffAddress.value = addr;
         }
       }
     } catch (e) {
       debugPrint('Reverse geocode error: $e');
-    } finally {
-      _isGeocodingAddress = false;
     }
   }
 
   void _onMapTap(LatLng location) {
-    if (orderController.currentState.value == OrderState.ready) return;
-    // Animasikan kamera ke titik yang diketuk agar pin tengah tepat berada di sana
+    if ((_step != 2 && _step != 3) || orderController.currentState.value == OrderState.ready) return;
+    // Ketuk peta secara manual -> bebaskan kunci animasi agar titik & alamat ikut diperbarui
+    _lockedMapTarget = null;
+    _suppressCameraIdleUntil = null;
     _currentMapCenter = location;
     mapController?.animateCamera(CameraUpdate.newLatLng(location));
   }
@@ -176,18 +209,28 @@ class _TitipViewState extends State<TitipView> {
 
     if (result != null && result['latLng'] != null) {
       final LatLng loc = result['latLng'];
+      if (loc.latitude == 0 && loc.longitude == 0) {
+        Get.snackbar(
+          'Koordinat Toko Tidak Valid',
+          'Lokasi toko ini belum memiliki titik peta yang akurat. Silakan cari atau geser peta secara manual.',
+          snackPosition: SnackPosition.TOP,
+          backgroundColor: Colors.orange.shade800,
+          colorText: Colors.white,
+        );
+        return;
+      }
       final String storeName = result['name'] ?? 'Toko Pilihan';
       final String fullAddr = result['fullAddress'] ?? '$storeName - ${result['address'] ?? ''}';
 
+      _geocodeSeq++;
       _storeNameFromDb = storeName;
-      _currentMapCenter = loc;
       orderController.pickupLocation.value = loc;
       orderController.pickupAddress.value = fullAddr;
       orderController.removePickupMarker(); // Hapus marker statis agar pin tengah leluasa digeser
 
       // Tetap di mode idle agar pengguna bisa melihat titik dan menggeser peta di halaman ini
       orderController.currentState.value = OrderState.idle;
-      mapController?.animateCamera(CameraUpdate.newLatLngZoom(loc, 17));
+      _moveCameraProgrammatically(loc, zoom: 17);
 
       Get.snackbar(
         'Lokasi Toko Dipilih',
@@ -675,8 +718,11 @@ class _TitipViewState extends State<TitipView> {
                   LatLng target = orderController.pickupLocation.value.latitude != 0
                       ? orderController.pickupLocation.value
                       : (_userCurrentLatLng ?? const LatLng(-3.421586, 119.342158));
-                  _currentMapCenter = target;
-                  mapController?.animateCamera(CameraUpdate.newLatLngZoom(target, 17));
+                  if (orderController.pickupLocation.value.latitude == 0) {
+                    orderController.pickupLocation.value = target;
+                    _reverseGeocodeCenter(isPickup: true, targetPoint: target);
+                  }
+                  _moveCameraProgrammatically(target, zoom: 17);
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF7E22CE),
@@ -785,12 +831,13 @@ class _TitipViewState extends State<TitipView> {
                     var result = await Get.to(() => const LocationSearchView(), arguments: 'pickup');
                     if (result != null && result is Map) {
                       LatLng loc = result['latLng'];
+                      if (loc.latitude == 0 && loc.longitude == 0) return;
+                      _geocodeSeq++;
                       _storeNameFromDb = '';
-                      _currentMapCenter = loc;
                       orderController.pickupLocation.value = loc;
                       orderController.pickupAddress.value = result['address'] ?? 'Toko Pilihan';
                       orderController.removePickupMarker();
-                      mapController?.animateCamera(CameraUpdate.newLatLngZoom(loc, 17));
+                      _moveCameraProgrammatically(loc, zoom: 17);
                     }
                   },
                 ),
@@ -860,8 +907,11 @@ class _TitipViewState extends State<TitipView> {
                 LatLng targetDropoff = orderController.dropoffLocation.value.latitude != 0
                     ? orderController.dropoffLocation.value
                     : (_userCurrentLatLng ?? orderController.pickupLocation.value);
-                _currentMapCenter = targetDropoff;
-                mapController?.animateCamera(CameraUpdate.newLatLngZoom(targetDropoff, 17));
+                if (orderController.dropoffLocation.value.latitude == 0) {
+                  orderController.dropoffLocation.value = targetDropoff;
+                  _reverseGeocodeCenter(isPickup: false, targetPoint: targetDropoff);
+                }
+                _moveCameraProgrammatically(targetDropoff, zoom: 17);
 
                 Get.snackbar(
                   'Titik Toko Disimpan',
@@ -984,11 +1034,12 @@ class _TitipViewState extends State<TitipView> {
                       var result = await Get.to(() => const LocationSearchView(), arguments: 'dropoff');
                       if (result != null && result is Map) {
                         LatLng loc = result['latLng'];
-                        _currentMapCenter = loc;
+                        if (loc.latitude == 0 && loc.longitude == 0) return;
+                        _geocodeSeq++;
                         orderController.dropoffLocation.value = loc;
                         orderController.dropoffAddress.value = result['address'] ?? 'Alamat Rumah';
                         orderController.removeDropoffMarker();
-                        mapController?.animateCamera(CameraUpdate.newLatLngZoom(loc, 17));
+                        _moveCameraProgrammatically(loc, zoom: 17);
                       }
                     },
                   ),
@@ -1139,8 +1190,7 @@ class _TitipViewState extends State<TitipView> {
                         setState(() {
                           _step = 2;
                         });
-                        _currentMapCenter = orderController.pickupLocation.value;
-                        mapController?.animateCamera(CameraUpdate.newLatLngZoom(orderController.pickupLocation.value, 17));
+                        _moveCameraProgrammatically(orderController.pickupLocation.value, zoom: 17);
                       },
                       child: const Text('Ubah Titik', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.teal)),
                     ),
@@ -1182,8 +1232,7 @@ class _TitipViewState extends State<TitipView> {
                         setState(() {
                           _step = 3;
                         });
-                        _currentMapCenter = orderController.dropoffLocation.value;
-                        mapController?.animateCamera(CameraUpdate.newLatLngZoom(orderController.dropoffLocation.value, 17));
+                        _moveCameraProgrammatically(orderController.dropoffLocation.value, zoom: 17);
                       },
                       child: const Text('Ubah Titik', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.red)),
                     ),
