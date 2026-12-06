@@ -9,6 +9,7 @@ import '../../controllers/auth_controller.dart';
 import '../promo/promo_modal.dart';
 import '../../controllers/order_controller.dart';
 import '../../widgets/quick_destination_chips.dart';
+import '../../widgets/default_pickup_note_bar.dart';
 import '../../widgets/nearby_driver_status_pill.dart';
 import '../home/location_search_view.dart';
 import '../home/map_picker_view.dart';
@@ -597,6 +598,11 @@ class _RideViewState extends State<RideView> {
               contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
             ),
+          ),
+          DefaultPickupNoteBar(
+            controller: _notesController,
+            autoFillIfEmpty: !_hasReorderData,
+            onApplyNote: (val) => orderController.notes.value = val,
           ),
           const SizedBox(height: 8),
 

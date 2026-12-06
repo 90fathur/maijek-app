@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import '../core/api_client.dart';
+import '../core/favorite_merchants_helper.dart';
 import '../core/payment_pref_helper.dart';
 import '../core/saved_places_helper.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -37,6 +38,8 @@ class MartController extends GetxController {
   var isLoading = false.obs;
   var merchants = [].obs;
   var selectedCategory = 'Semua'.obs;
+  var favoriteMerchantIds = <int>{}.obs;
+  var showFavoritesOnly = false.obs;
 
   var paymentMethod = 'cash'.obs;
   var deliveryNotes = ''.obs;
@@ -159,8 +162,42 @@ class MartController extends GetxController {
   void onInit() {
     super.onInit();
     _loadPreferredPayment();
+    loadFavorites();
     fetchSettings();
     fetchMerchants();
+  }
+
+  Future<void> loadFavorites() async {
+    final ids = await FavoriteMerchantsHelper.loadIds(isMart: true);
+    favoriteMerchantIds.assignAll(ids);
+  }
+
+  bool isMerchantFavorite(dynamic rawId) {
+    final id = int.tryParse(rawId?.toString() ?? '') ?? 0;
+    return id > 0 && favoriteMerchantIds.contains(id);
+  }
+
+  Future<void> toggleMerchantFavorite(dynamic rawId, {String? merchantName}) async {
+    final id = int.tryParse(rawId?.toString() ?? '') ?? 0;
+    if (id <= 0) return;
+    final wasFav = favoriteMerchantIds.contains(id);
+    final updated = await FavoriteMerchantsHelper.toggle(isMart: true, merchantId: id);
+    favoriteMerchantIds.assignAll(updated);
+    if (merchantName != null && merchantName.isNotEmpty) {
+      Get.snackbar(
+        wasFav ? 'Dihapus dari Favorit' : 'Disimpan ke Favorit ❤️',
+        wasFav ? '$merchantName dihapus dari daftar favorit.' : '$merchantName ditambahkan ke daftar favorit.',
+        snackPosition: SnackPosition.BOTTOM,
+        duration: const Duration(seconds: 2),
+        backgroundColor: wasFav ? Colors.grey.shade800 : const Color(0xFF059669),
+        colorText: Colors.white,
+      );
+    }
+  }
+
+  List<dynamic> get displayedMerchants {
+    if (!showFavoritesOnly.value) return merchants;
+    return merchants.where((m) => isMerchantFavorite(m['id'])).toList();
   }
 
   Future<void> _loadPreferredPayment() async {

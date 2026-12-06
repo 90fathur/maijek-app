@@ -9,6 +9,7 @@ class SavedPlace {
   final LatLng latLng;
   final bool isHome;
   final bool isWork;
+  final String note;
 
   const SavedPlace({
     required this.label,
@@ -16,6 +17,7 @@ class SavedPlace {
     required this.latLng,
     this.isHome = false,
     this.isWork = false,
+    this.note = '',
   });
 
   String get shortLabel {
@@ -30,11 +32,13 @@ class SavedPlacesSnapshot {
   final SavedPlace? home;
   final SavedPlace? work;
   final List<SavedPlace> recent;
+  final String defaultPickupNote;
 
   const SavedPlacesSnapshot({
     this.home,
     this.work,
     this.recent = const [],
+    this.defaultPickupNote = '',
   });
 }
 
@@ -42,11 +46,35 @@ class SavedPlacesHelper {
   static const String _homeLatKey = 'saved_home_lat';
   static const String _homeLngKey = 'saved_home_lng';
   static const String _homeAddrKey = 'saved_home_address';
+  static const String _homeNoteKey = 'saved_home_note';
   static const String _workLatKey = 'saved_work_lat';
   static const String _workLngKey = 'saved_work_lng';
   static const String _workAddrKey = 'saved_work_address';
+  static const String _workNoteKey = 'saved_work_note';
   static const String _recentKey = 'recent_destinations_json';
+  static const String _defaultNoteKey = 'saved_default_pickup_note';
   static const int _maxRecent = 4;
+
+  static Future<String> loadDefaultPickupNote() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return (prefs.getString(_defaultNoteKey) ?? '').trim();
+    } catch (_) {
+      return '';
+    }
+  }
+
+  static Future<void> saveDefaultPickupNote(String note) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final clean = note.trim();
+      if (clean.isEmpty) {
+        await prefs.remove(_defaultNoteKey);
+      } else {
+        await prefs.setString(_defaultNoteKey, clean);
+      }
+    } catch (_) {}
+  }
 
   static Future<SavedPlacesSnapshot> loadAll() async {
     final prefs = await SharedPreferences.getInstance();
@@ -56,6 +84,7 @@ class SavedPlacesHelper {
       latKey: _homeLatKey,
       lngKey: _homeLngKey,
       addrKey: _homeAddrKey,
+      noteKey: _homeNoteKey,
       label: 'Rumah',
       isHome: true,
     );
@@ -64,6 +93,7 @@ class SavedPlacesHelper {
       latKey: _workLatKey,
       lngKey: _workLngKey,
       addrKey: _workAddrKey,
+      noteKey: _workNoteKey,
       label: 'Kantor',
       isWork: true,
     );
@@ -94,7 +124,13 @@ class SavedPlacesHelper {
       } catch (_) {}
     }
 
-    return SavedPlacesSnapshot(home: home, work: work, recent: recent);
+    final defaultNote = (prefs.getString(_defaultNoteKey) ?? '').trim();
+    return SavedPlacesSnapshot(
+      home: home,
+      work: work,
+      recent: recent,
+      defaultPickupNote: defaultNote,
+    );
   }
 
   static SavedPlace? _readNamedPlace(
@@ -102,6 +138,7 @@ class SavedPlacesHelper {
     required String latKey,
     required String lngKey,
     required String addrKey,
+    required String noteKey,
     required String label,
     bool isHome = false,
     bool isWork = false,
@@ -109,6 +146,7 @@ class SavedPlacesHelper {
     final lat = double.tryParse(prefs.getString(latKey) ?? '');
     final lng = double.tryParse(prefs.getString(lngKey) ?? '');
     final addr = (prefs.getString(addrKey) ?? '').trim();
+    final note = (prefs.getString(noteKey) ?? '').trim();
     if (lat == null || lng == null || (lat == 0 && lng == 0)) return null;
     return SavedPlace(
       label: label,
@@ -116,6 +154,7 @@ class SavedPlacesHelper {
       latLng: LatLng(lat, lng),
       isHome: isHome,
       isWork: isWork,
+      note: note,
     );
   }
 
@@ -134,6 +173,7 @@ class SavedPlacesHelper {
     required bool isHome,
     required LatLng latLng,
     required String address,
+    String? note,
   }) async {
     if (latLng.latitude == 0 && latLng.longitude == 0) return;
     final prefs = await SharedPreferences.getInstance();
@@ -142,10 +182,16 @@ class SavedPlacesHelper {
       await prefs.setString(_homeLatKey, latLng.latitude.toString());
       await prefs.setString(_homeLngKey, latLng.longitude.toString());
       await prefs.setString(_homeAddrKey, cleanAddr);
+      if (note != null) {
+        await prefs.setString(_homeNoteKey, note.trim());
+      }
     } else {
       await prefs.setString(_workLatKey, latLng.latitude.toString());
       await prefs.setString(_workLngKey, latLng.longitude.toString());
       await prefs.setString(_workAddrKey, cleanAddr);
+      if (note != null) {
+        await prefs.setString(_workNoteKey, note.trim());
+      }
     }
   }
 

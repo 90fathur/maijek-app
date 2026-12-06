@@ -8,6 +8,7 @@ import '../../controllers/auth_controller.dart';
 import '../../core/theme.dart';
 import '../../core/contact_helper.dart';
 import '../../widgets/quick_destination_chips.dart';
+import '../../widgets/default_pickup_note_bar.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../wallet/topup_view.dart';
 import '../wallet/insufficient_balance_sheet.dart';
@@ -266,7 +267,11 @@ class CheckoutView extends StatelessWidget {
                               enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: Colors.grey.shade300)),
                             ),
                             maxLines: 2,
-                          )
+                          ),
+                          DefaultPickupNoteBar(
+                            controller: detailController,
+                            autoFillIfEmpty: true,
+                          ),
                         ],
                       ),
                     ),

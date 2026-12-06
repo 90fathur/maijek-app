@@ -41,6 +41,20 @@ class _MartShopDetailViewState extends State<MartShopDetailView> {
               style: const TextStyle(color: Color(0xFF1F2937), fontWeight: FontWeight.bold, fontSize: 16),
             )),
         actions: [
+          Obx(() {
+            final isFav = controller.isMerchantFavorite(widget.merchantId);
+            return IconButton(
+              tooltip: isFav ? 'Hapus dari Favorit' : 'Simpan ke Favorit',
+              icon: Icon(
+                isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                color: isFav ? Colors.pink.shade500 : const Color(0xFF1F2937),
+              ),
+              onPressed: () => controller.toggleMerchantFavorite(
+                widget.merchantId,
+                merchantName: (controller.merchantDetail['name'] ?? 'Toko').toString(),
+              ),
+            );
+          }),
           IconButton(
             icon: const Icon(Icons.search, color: Color(0xFF1F2937)),
             onPressed: () => Get.to(() => const MartSearchView()),

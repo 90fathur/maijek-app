@@ -9,6 +9,7 @@ import '../../controllers/auth_controller.dart';
 import '../promo/promo_modal.dart';
 import '../../controllers/order_controller.dart';
 import '../../widgets/quick_destination_chips.dart';
+import '../../widgets/default_pickup_note_bar.dart';
 import '../../widgets/nearby_driver_status_pill.dart';
 import '../home/location_search_view.dart';
 import '../wallet/topup_view.dart';
@@ -1132,6 +1133,12 @@ class _TitipViewState extends State<TitipView> {
                   borderSide: const BorderSide(color: Colors.red, width: 1.8),
                 ),
               ),
+            ),
+            DefaultPickupNoteBar(
+              controller: _placeDetailController,
+              accentColor: Colors.red.shade700,
+              autoFillIfEmpty: !_hasReorderData,
+              onApplyNote: (val) => orderController.notes.value = val,
             ),
             const SizedBox(height: 16),
             // Tombol Konfirmasi & Cek Ongkir

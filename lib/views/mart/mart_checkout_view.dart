@@ -5,6 +5,7 @@ import '../../controllers/mart_controller.dart';
 import '../../controllers/auth_controller.dart';
 import '../../core/utils.dart';
 import '../../widgets/quick_destination_chips.dart';
+import '../../widgets/default_pickup_note_bar.dart';
 import '../home/map_picker_view.dart';
 
 class MartCheckoutView extends StatelessWidget {
@@ -203,6 +204,12 @@ class MartCheckoutView extends StatelessWidget {
                         borderSide: BorderSide(color: Colors.grey.shade200),
                       ),
                     ),
+                  ),
+                  DefaultPickupNoteBar(
+                    controller: notesInput,
+                    accentColor: const Color(0xFF059669),
+                    autoFillIfEmpty: true,
+                    onApplyNote: (val) => controller.deliveryNotes.value = val,
                   ),
                 ],
               ),

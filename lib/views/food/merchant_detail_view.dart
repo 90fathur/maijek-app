@@ -17,6 +17,23 @@ class MerchantDetailView extends StatelessWidget {
         title: Obx(() => Text(controller.merchantDetail['name'] ?? (controller.isLoading.value ? 'Memuat Restoran...' : 'Detail Restoran'), style: const TextStyle(color: Colors.white))),
         backgroundColor: AppTheme.primaryBlue,
         iconTheme: const IconThemeData(color: Colors.white),
+        actions: [
+          Obx(() {
+            final rawId = controller.merchantDetail['id'] ?? controller.currentMerchantId.value;
+            final isFav = controller.isMerchantFavorite(rawId);
+            return IconButton(
+              tooltip: isFav ? 'Hapus dari Favorit' : 'Simpan ke Favorit',
+              icon: Icon(
+                isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                color: isFav ? Colors.pinkAccent : Colors.white,
+              ),
+              onPressed: () => controller.toggleMerchantFavorite(
+                rawId,
+                merchantName: (controller.merchantDetail['name'] ?? 'Restoran').toString(),
+              ),
+            );
+          }),
+        ],
       ),
       body: Obx(() {
         if (controller.isLoading.value && controller.merchantDetail.isEmpty) {

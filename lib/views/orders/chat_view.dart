@@ -1,45 +1,63 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../core/theme.dart';
 import '../../core/api_client.dart';
 import '../../core/contact_helper.dart';
 import '../../controllers/chat_controller.dart';
 
-class ChatView extends StatelessWidget {
+class ChatView extends StatefulWidget {
   final String orderId;
   final String driverName;
   final String? driverPhoto;
   final bool isFood;
   final String? driverPhone;
-  
+
   const ChatView({
-    super.key, 
-    required this.orderId, 
-    required this.driverName, 
-    this.driverPhoto, 
+    super.key,
+    required this.orderId,
+    required this.driverName,
+    this.driverPhoto,
     this.isFood = false,
     this.driverPhone,
   });
 
   @override
-  Widget build(BuildContext context) {
-    // Note: Use Get.put to initialize the controller for this order
-    final ChatController chatController = Get.put(ChatController(orderId: orderId, senderType: 'user', isFood: isFood), tag: orderId);
-    final TextEditingController _controller = TextEditingController();
-    final ScrollController _scrollController = ScrollController();
+  State<ChatView> createState() => _ChatViewState();
+}
 
-    final List<String> quickReplies = [
-      'Oke, saya tunggu',
-      'Tolong agak cepat ya',
-      'Sesuai titik ya Pak',
-      'Saya pakai baju merah',
-      'Terima kasih'
-    ];
+class _ChatViewState extends State<ChatView> {
+  late final ChatController chatController;
+  final TextEditingController _controller = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
+  final ImagePicker _picker = ImagePicker();
+  Worker? _messagesWorker;
+
+  final List<String> quickReplies = [
+    'Oke, saya tunggu',
+    'Tolong agak cepat ya',
+    'Sesuai titik ya Pak',
+    'Saya pakai baju merah',
+    'Terima kasih'
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    chatController = Get.put(
+      ChatController(
+        orderId: widget.orderId,
+        senderType: 'user',
+        isFood: widget.isFood,
+      ),
+      tag: widget.orderId,
+    );
 
     // Auto scroll saat ada pesan baru
-    ever(chatController.messages, (_) {
+    _messagesWorker = ever(chatController.messages, (_) {
       Future.delayed(const Duration(milliseconds: 100), () {
-        if (_scrollController.hasClients) {
+        if (mounted && _scrollController.hasClients) {
           _scrollController.animateTo(
             _scrollController.position.maxScrollExtent,
             duration: const Duration(milliseconds: 300),
@@ -48,7 +66,146 @@ class ChatView extends StatelessWidget {
         }
       });
     });
+  }
 
+  @override
+  void dispose() {
+    _messagesWorker?.dispose();
+    _controller.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickAndSendPhoto(ImageSource source) async {
+    try {
+      final XFile? picked = await _picker.pickImage(
+        source: source,
+        imageQuality: 70,
+        maxWidth: 1280,
+      );
+      if (picked == null) return;
+      final caption = _controller.text.trim();
+      if (caption.isNotEmpty) {
+        _controller.clear();
+      }
+      await chatController.sendImage(picked.path, caption: caption);
+    } catch (_) {
+      Get.snackbar(
+        'Foto Gagal',
+        'Tidak dapat mengakses kamera/galeri.',
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
+    }
+  }
+
+  void _showPhotoPickerSheet(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Kirim Foto ke Chat',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: AppTheme.primaryBlue.withValues(alpha: 0.12),
+                  child: const Icon(Icons.camera_alt_rounded, color: AppTheme.primaryBlue),
+                ),
+                title: const Text('Ambil Foto dari Kamera'),
+                subtitle: const Text('Foto patokan rumah / lokasi jemput', style: TextStyle(fontSize: 12)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickAndSendPhoto(ImageSource.camera);
+                },
+              ),
+              ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: Colors.teal.withValues(alpha: 0.12),
+                  child: const Icon(Icons.photo_library_rounded, color: Colors.teal),
+                ),
+                title: const Text('Pilih dari Galeri'),
+                subtitle: const Text('Kirim gambar yang sudah tersimpan', style: TextStyle(fontSize: 12)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickAndSendPhoto(ImageSource.gallery);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showFullImage(BuildContext context, String imageUrl) {
+    showDialog(
+      context: context,
+      barrierColor: Colors.black87,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(12),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: InteractiveViewer(
+                minScale: 0.8,
+                maxScale: 4.0,
+                child: Image.network(
+                  imageUrl,
+                  fit: BoxFit.contain,
+                  loadingBuilder: (_, child, progress) {
+                    if (progress == null) return child;
+                    return const SizedBox(
+                      height: 240,
+                      child: Center(child: CircularProgressIndicator(color: Colors.white)),
+                    );
+                  },
+                  errorBuilder: (_, __, ___) => Container(
+                    padding: const EdgeInsets.all(24),
+                    color: Colors.black54,
+                    child: const Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.broken_image_rounded, color: Colors.white70, size: 48),
+                        SizedBox(height: 8),
+                        Text('Gagal memuat gambar', style: TextStyle(color: Colors.white70)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 8,
+              right: 8,
+              child: CircleAvatar(
+                backgroundColor: Colors.black54,
+                child: IconButton(
+                  icon: const Icon(Icons.close, color: Colors.white),
+                  onPressed: () => Navigator.pop(ctx),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.grey.shade100,
       appBar: AppBar(
@@ -61,7 +218,7 @@ class ChatView extends StatelessWidget {
         title: Row(
           children: [
             CircleAvatar(
-              backgroundImage: NetworkImage(ApiClient.getImageUrl(driverPhoto)),
+              backgroundImage: NetworkImage(ApiClient.getImageUrl(widget.driverPhoto)),
               radius: 18,
             ),
             const SizedBox(width: 12),
@@ -70,13 +227,13 @@ class ChatView extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    driverName,
+                    widget.driverName,
                     style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                   Text(
-                    isFood ? 'Mitra MaiFood' : 'Driver Maijek',
+                    widget.isFood ? 'Mitra MaiFood' : 'Driver Maijek',
                     style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 12),
                   ),
                 ],
@@ -85,15 +242,15 @@ class ChatView extends StatelessWidget {
           ],
         ),
         actions: [
-          if (driverPhone != null && driverPhone!.trim().isNotEmpty) ...[
+          if (widget.driverPhone != null && widget.driverPhone!.trim().isNotEmpty) ...[
             IconButton(
               icon: const Icon(Icons.chat, color: Color(0xFF25D366)),
               tooltip: 'Chat WhatsApp',
               onPressed: () {
                 ContactHelper.openWhatsApp(
-                  phone: driverPhone,
-                  name: driverName,
-                  orderId: orderId,
+                  phone: widget.driverPhone,
+                  name: widget.driverName,
+                  orderId: widget.orderId,
                 );
               },
             ),
@@ -101,7 +258,7 @@ class ChatView extends StatelessWidget {
               icon: const Icon(Icons.phone_in_talk, color: Colors.white),
               tooltip: 'Panggilan Telepon',
               onPressed: () {
-                ContactHelper.makePhoneCall(driverPhone);
+                ContactHelper.makePhoneCall(widget.driverPhone);
               },
             ),
           ],
@@ -126,7 +283,7 @@ class ChatView extends StatelessWidget {
               ],
             ),
           ),
-          
+
           // Chat List
           Expanded(
             child: Obx(() {
@@ -144,10 +301,10 @@ class ChatView extends StatelessWidget {
               );
             }),
           ),
-          
+
           // Input Box
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
               color: Colors.white,
               boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, -5))],
@@ -157,7 +314,7 @@ class ChatView extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   SizedBox(
-                    height: 40,
+                    height: 38,
                     child: ListView.builder(
                       scrollDirection: Axis.horizontal,
                       itemCount: quickReplies.length,
@@ -165,7 +322,7 @@ class ChatView extends StatelessWidget {
                         return Padding(
                           padding: const EdgeInsets.only(right: 8),
                           child: ActionChip(
-                            label: Text(quickReplies[index], style: TextStyle(fontSize: 12, color: AppTheme.primaryBlue)),
+                            label: Text(quickReplies[index], style: const TextStyle(fontSize: 12, color: AppTheme.primaryBlue)),
                             backgroundColor: AppTheme.primaryBlue.withOpacity(0.1),
                             side: BorderSide.none,
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -180,6 +337,19 @@ class ChatView extends StatelessWidget {
                   const SizedBox(height: 8),
                   Row(
                     children: [
+                      Obx(() => IconButton(
+                            tooltip: 'Kirim Foto',
+                            onPressed: chatController.isUploadingImage.value
+                                ? null
+                                : () => _showPhotoPickerSheet(context),
+                            icon: chatController.isUploadingImage.value
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                  )
+                                : const Icon(Icons.add_photo_alternate_rounded, color: AppTheme.primaryBlue, size: 26),
+                          )),
                       Expanded(
                         child: TextField(
                           controller: _controller,
@@ -191,7 +361,7 @@ class ChatView extends StatelessWidget {
                             ),
                             filled: true,
                             fillColor: Colors.grey.shade200,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
                           ),
                           onSubmitted: (text) {
                             if (text.trim().isNotEmpty) {
@@ -204,9 +374,9 @@ class ChatView extends StatelessWidget {
                       const SizedBox(width: 8),
                       CircleAvatar(
                         backgroundColor: AppTheme.primaryBlue,
-                        radius: 24,
+                        radius: 22,
                         child: IconButton(
-                          icon: const Icon(Icons.send, color: Colors.white, size: 20),
+                          icon: const Icon(Icons.send, color: Colors.white, size: 19),
                           onPressed: () {
                             if (_controller.text.trim().isNotEmpty) {
                               chatController.sendMessage(_controller.text);
@@ -227,14 +397,19 @@ class ChatView extends StatelessWidget {
   }
 
   Widget _buildMessageBubble(ChatMessage msg, BuildContext context) {
+    final bool hasLocalImage = msg.localImagePath != null && msg.localImagePath!.isNotEmpty;
+    final bool hasRemoteImage = msg.imageUrl != null && msg.imageUrl!.isNotEmpty;
+    final bool hasImage = hasLocalImage || hasRemoteImage;
+    final bool showText = msg.text.trim().isNotEmpty && !(hasImage && msg.text.trim() == '📷 Foto');
+
     return Align(
       alignment: msg.isMe ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         margin: const EdgeInsets.only(bottom: 16),
         constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          gradient: msg.isMe 
+          gradient: msg.isMe
               ? const LinearGradient(colors: [AppTheme.primaryBlue, AppTheme.secondaryBlue])
               : null,
           color: msg.isMe ? null : Colors.white,
@@ -250,7 +425,7 @@ class ChatView extends StatelessWidget {
         child: Column(
           crossAxisAlignment: msg.isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
-            if (!msg.isMe && isFood) ...[
+            if (!msg.isMe && widget.isFood) ...[
               Container(
                 margin: const EdgeInsets.only(bottom: 6),
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
@@ -283,14 +458,73 @@ class ChatView extends StatelessWidget {
                 ),
               ),
             ],
-            Text(
-              msg.text,
-              style: TextStyle(
-                color: msg.isMe ? Colors.white : AppTheme.textMain,
-                fontSize: 15,
-                height: 1.3,
+            if (hasLocalImage)
+              Padding(
+                padding: EdgeInsets.only(bottom: showText ? 8 : 2),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Image.file(
+                        File(msg.localImagePath!),
+                        width: 210,
+                        height: 180,
+                        fit: BoxFit.cover,
+                      ),
+                      if (msg.isSending)
+                        Container(
+                          width: 210,
+                          height: 180,
+                          color: Colors.black45,
+                          child: const Center(
+                            child: CircularProgressIndicator(color: Colors.white),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              )
+            else if (hasRemoteImage)
+              Padding(
+                padding: EdgeInsets.only(bottom: showText ? 8 : 2),
+                child: GestureDetector(
+                  onTap: () => _showFullImage(context, msg.imageUrl!),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.network(
+                      msg.imageUrl!,
+                      width: 210,
+                      height: 180,
+                      fit: BoxFit.cover,
+                      loadingBuilder: (_, child, progress) {
+                        if (progress == null) return child;
+                        return Container(
+                          width: 210,
+                          height: 180,
+                          color: Colors.black12,
+                          child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                        );
+                      },
+                      errorBuilder: (_, __, ___) => Container(
+                        width: 210,
+                        height: 100,
+                        color: Colors.black12,
+                        child: const Icon(Icons.broken_image_rounded, color: Colors.grey, size: 32),
+                      ),
+                    ),
+                  ),
+                ),
               ),
-            ),
+            if (showText)
+              Text(
+                msg.text,
+                style: TextStyle(
+                  color: msg.isMe ? Colors.white : AppTheme.textMain,
+                  fontSize: 15,
+                  height: 1.3,
+                ),
+              ),
             const SizedBox(height: 6),
             Row(
               mainAxisSize: MainAxisSize.min,
@@ -305,7 +539,11 @@ class ChatView extends StatelessWidget {
                 ),
                 if (msg.isMe) ...[
                   const SizedBox(width: 4),
-                  const Icon(Icons.done_all, color: Colors.white70, size: 12),
+                  Icon(
+                    msg.isSending ? Icons.schedule : Icons.done_all,
+                    color: Colors.white70,
+                    size: 12,
+                  ),
                 ],
               ],
             ),

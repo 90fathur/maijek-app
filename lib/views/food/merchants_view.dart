@@ -60,6 +60,60 @@ class MerchantsView extends StatelessWidget {
             ),
           ),
 
+          // Filter Cepat: Semua Resto vs Favorit Saya
+          Obx(() {
+            final favCount = controller.favoriteMerchantIds.length;
+            final favOnly = controller.showFavoritesOnly.value;
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Row(
+                children: [
+                  ChoiceChip(
+                    label: const Text('Semua Resto', style: TextStyle(fontSize: 12)),
+                    selected: !favOnly,
+                    selectedColor: AppTheme.primaryBlue,
+                    backgroundColor: Colors.white,
+                    labelStyle: TextStyle(
+                      color: !favOnly ? Colors.white : Colors.grey.shade700,
+                      fontWeight: !favOnly ? FontWeight.bold : FontWeight.w500,
+                    ),
+                    side: BorderSide(color: !favOnly ? AppTheme.primaryBlue : Colors.grey.shade300),
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (_) => controller.showFavoritesOnly.value = false,
+                  ),
+                  const SizedBox(width: 8),
+                  ChoiceChip(
+                    label: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.favorite,
+                          size: 14,
+                          color: favOnly ? Colors.white : Colors.pink.shade500,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Favorit ($favCount)',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ],
+                    ),
+                    selected: favOnly,
+                    selectedColor: Colors.pink.shade500,
+                    backgroundColor: Colors.white,
+                    labelStyle: TextStyle(
+                      color: favOnly ? Colors.white : Colors.pink.shade600,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    side: BorderSide(color: favOnly ? Colors.pink.shade500 : Colors.pink.shade200),
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (_) => controller.showFavoritesOnly.value = true,
+                  ),
+                ],
+              ),
+            );
+          }),
+
           Expanded(
             child: Obx(() {
               if (controller.isLoading.value && controller.merchants.isEmpty) {
@@ -102,8 +156,45 @@ class MerchantsView extends StatelessWidget {
                 );
               }
 
-              final hasNewMenus = controller.newMenus.isNotEmpty;
-              final hasBestSellers = controller.bestSellerMenus.isNotEmpty;
+              final visibleMerchants = controller.displayedMerchants;
+              if (controller.showFavoritesOnly.value && visibleMerchants.isEmpty) {
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.favorite_border_rounded, size: 64, color: Colors.pink.shade200),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Belum Ada Resto Favorit',
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Ketuk ikon hati (♥) pada restoran kesukaan Anda agar lebih mudah ditemukan.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                        ),
+                        const SizedBox(height: 16),
+                        ElevatedButton(
+                          onPressed: () => controller.showFavoritesOnly.value = false,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.primaryBlue,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
+                          child: const Text('Lihat Semua Resto'),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }
+
+              final bool showSpecialSections = !controller.showFavoritesOnly.value;
+              final hasNewMenus = showSpecialSections && controller.newMenus.isNotEmpty;
+              final hasBestSellers = showSpecialSections && controller.bestSellerMenus.isNotEmpty;
               int headerSections = 0;
               if (hasNewMenus) headerSections++;
               if (hasBestSellers) headerSections++;
@@ -115,7 +206,7 @@ class MerchantsView extends StatelessWidget {
                 child: ListView.builder(
                   padding: const EdgeInsets.all(16),
                   physics: const AlwaysScrollableScrollPhysics(),
-                  itemCount: headerSections + controller.merchants.length,
+                  itemCount: headerSections + visibleMerchants.length,
                   itemBuilder: (context, index) {
                     int currentHeader = 0;
                     if (hasNewMenus) {
@@ -138,7 +229,7 @@ class MerchantsView extends StatelessWidget {
                     }
 
                     int merchantIndex = index - headerSections;
-                    var merchant = controller.merchants[merchantIndex];
+                    var merchant = visibleMerchants[merchantIndex];
                     return GestureDetector(
                       onTap: () {
                         controller.fetchMerchantDetail(int.parse(merchant['id'].toString()));
@@ -176,6 +267,32 @@ class MerchantsView extends StatelessWidget {
                                   top: 10,
                                   left: 10,
                                   child: _buildKasirBadge(merchant),
+                                ),
+                                Positioned(
+                                  top: 10,
+                                  right: 10,
+                                  child: Obx(() {
+                                    final isFav = controller.isMerchantFavorite(merchant['id']);
+                                    return Material(
+                                      color: Colors.black.withValues(alpha: 0.45),
+                                      shape: const CircleBorder(),
+                                      child: InkWell(
+                                        customBorder: const CircleBorder(),
+                                        onTap: () => controller.toggleMerchantFavorite(
+                                          merchant['id'],
+                                          merchantName: (merchant['name'] ?? 'Restoran').toString(),
+                                        ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(7),
+                                          child: Icon(
+                                            isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                                            color: isFav ? Colors.pinkAccent : Colors.white,
+                                            size: 20,
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  }),
                                 ),
                               ],
                             ),

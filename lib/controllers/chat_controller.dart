@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -11,6 +12,9 @@ class ChatMessage {
   final String? senderType;
   final String? senderName;
   final String? senderRoleLabel;
+  final String? imageUrl;
+  final String? localImagePath;
+  final bool isSending;
 
   ChatMessage({
     required this.text,
@@ -19,6 +23,9 @@ class ChatMessage {
     this.senderType,
     this.senderName,
     this.senderRoleLabel,
+    this.imageUrl,
+    this.localImagePath,
+    this.isSending = false,
   });
 }
 
@@ -29,6 +36,7 @@ class ChatController extends GetxController {
   
   var messages = <ChatMessage>[].obs;
   var isLoading = true.obs;
+  var isUploadingImage = false.obs;
   
   Timer? _timer;
 
@@ -50,6 +58,20 @@ class ChatController extends GetxController {
     super.onClose();
   }
 
+  String? _resolveChatImageUrl(dynamic msg) {
+    final rawUrl = (msg['image_url'] ?? '').toString().trim();
+    if (rawUrl.isNotEmpty) {
+      return rawUrl.startsWith('http') ? rawUrl : ApiClient.getImageUrl(rawUrl);
+    }
+    final rawImg = (msg['image'] ?? '').toString().trim();
+    if (rawImg.isNotEmpty) {
+      return rawImg.startsWith('http')
+          ? rawImg
+          : ApiClient.getImageUrl('/uploads/chats/$rawImg');
+    }
+    return null;
+  }
+
   Future<void> fetchMessages({bool isBackground = false}) async {
     if (!isBackground) isLoading.value = true;
     
@@ -57,7 +79,7 @@ class ChatController extends GetxController {
       // Karena routingnya ada di group /user/orders/chat dan /driver/orders/chat
       String endpoint = senderType == 'user' 
           ? (isFood ? '/user/orders/food-chat/$orderId' : '/user/orders/chat/$orderId') 
-          : '/driver/orders/chat/$orderId'; // TODO: add driver food chat if needed
+          : (isFood ? '/driver/orders/food-chat/$orderId' : '/driver/orders/chat/$orderId');
       final response = await ApiClient.get(endpoint);
       
       if (response.statusCode == 200) {
@@ -65,14 +87,20 @@ class ChatController extends GetxController {
         if (body['data'] != null) {
           List<ChatMessage> newMessages = [];
           for (var msg in body['data']) {
+            final parsedTime = DateTime.tryParse((msg['created_at'] ?? '').toString()) ?? DateTime.now();
             newMessages.add(ChatMessage(
-              text: msg['message'],
+              text: (msg['message'] ?? '').toString(),
               isMe: msg['sender_type'] == senderType,
-              time: DateTime.parse(msg['created_at']),
+              time: parsedTime,
               senderType: msg['sender_type'],
               senderName: msg['sender_name'],
               senderRoleLabel: msg['sender_role_label'],
+              imageUrl: _resolveChatImageUrl(msg),
             ));
+          }
+          final pendingLocal = messages.where((m) => m.isSending).toList();
+          if (pendingLocal.isNotEmpty) {
+            newMessages.addAll(pendingLocal);
           }
           messages.value = newMessages;
         }
@@ -92,7 +120,7 @@ class ChatController extends GetxController {
 
     // Optimistic UI update
     messages.add(ChatMessage(
-      text: text,
+      text: text.trim(),
       isMe: true,
       time: DateTime.now(),
     ));
@@ -100,22 +128,87 @@ class ChatController extends GetxController {
     try {
       String endpoint = senderType == 'user' 
           ? (isFood ? '/user/orders/food-chat' : '/user/orders/chat') 
-          : '/driver/orders/chat';
+          : (isFood ? '/driver/orders/food-chat' : '/driver/orders/chat');
       
       var payload = isFood ? {
         'food_order_id': orderId,
-        'message': text,
+        'message': text.trim(),
       } : {
         'order_id': orderId,
         'sender_type': senderType,
         'sender_id': senderId,
-        'message': text,
+        'message': text.trim(),
       };
 
       await ApiClient.post(endpoint, payload);
       // Background fetch akan menyinkronkan chat tak lama lagi
     } catch (e) {
       Get.snackbar('Error', 'Gagal mengirim pesan');
+    }
+  }
+
+  Future<void> sendImage(String imagePath, {String caption = ''}) async {
+    if (imagePath.trim().isEmpty || isUploadingImage.value) return;
+
+    final cleanCaption = caption.trim();
+    final tempMsg = ChatMessage(
+      text: cleanCaption.isNotEmpty ? cleanCaption : '📷 Foto',
+      isMe: true,
+      time: DateTime.now(),
+      localImagePath: imagePath,
+      isSending: true,
+    );
+
+    isUploadingImage.value = true;
+    messages.add(tempMsg);
+
+    try {
+      String endpoint = senderType == 'user'
+          ? (isFood ? '/user/orders/food-chat' : '/user/orders/chat')
+          : (isFood ? '/driver/orders/food-chat' : '/driver/orders/chat');
+
+      final fields = <String, String>{
+        if (isFood) 'food_order_id': orderId else 'order_id': orderId,
+        if (cleanCaption.isNotEmpty) 'message': cleanCaption,
+      };
+
+      final streamed = await ApiClient.multipartPost(
+        endpoint,
+        fields,
+        fileKey: 'image',
+        filePath: imagePath,
+      );
+      final respBody = await streamed.stream.bytesToString();
+
+      messages.remove(tempMsg);
+
+      if (streamed.statusCode == 200 || streamed.statusCode == 201) {
+        await fetchMessages(isBackground: true);
+      } else {
+        String errMsg = 'Gagal mengirim foto';
+        try {
+          final parsed = jsonDecode(respBody);
+          if (parsed is Map && parsed['message'] != null) {
+            errMsg = parsed['message'].toString();
+          }
+        } catch (_) {}
+        Get.snackbar(
+          'Gagal Kirim Foto',
+          errMsg,
+          backgroundColor: Colors.red,
+          colorText: Colors.white,
+        );
+      }
+    } catch (e) {
+      messages.remove(tempMsg);
+      Get.snackbar(
+        'Error',
+        'Gagal mengunggah foto ke chat',
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
+    } finally {
+      isUploadingImage.value = false;
     }
   }
 }

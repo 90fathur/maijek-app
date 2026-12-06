@@ -280,6 +280,31 @@ class MartView extends StatelessWidget {
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 children: [
+                  Obx(() {
+                    final favOnly = controller.showFavoritesOnly.value;
+                    final favCount = controller.favoriteMerchantIds.length;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8, bottom: 4),
+                      child: FilterChip(
+                        label: Text('❤️ Favorit ($favCount)'),
+                        selected: favOnly,
+                        onSelected: (val) => controller.showFavoritesOnly.value = val,
+                        selectedColor: const Color(0xFFFCE7F3),
+                        checkmarkColor: Colors.pink.shade600,
+                        backgroundColor: Colors.white,
+                        side: BorderSide(
+                          color: favOnly ? Colors.pink.shade500 : Colors.grey.shade300,
+                          width: favOnly ? 1.5 : 1.0,
+                        ),
+                        labelStyle: TextStyle(
+                          color: favOnly ? Colors.pink.shade700 : Colors.grey.shade800,
+                          fontWeight: favOnly ? FontWeight.bold : FontWeight.w500,
+                          fontSize: 12,
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                      ),
+                    );
+                  }),
                   _buildCategoryFilterChip(controller, 'Semua', '🛒'),
                   ...MartController.mainCategories.map((c) => _buildCategoryFilterChip(controller, c.name, c.emoji)),
                 ],
@@ -324,6 +349,8 @@ class MartView extends StatelessWidget {
                 );
               }
 
+              final visibleMerchants = controller.displayedMerchants;
+
               if (controller.merchants.isEmpty) {
                 return Padding(
                   padding: const EdgeInsets.all(32),
@@ -347,14 +374,48 @@ class MartView extends StatelessWidget {
                 );
               }
 
+              if (controller.showFavoritesOnly.value && visibleMerchants.isEmpty) {
+                return Padding(
+                  padding: const EdgeInsets.all(32),
+                  child: Center(
+                    child: Column(
+                      children: [
+                        Icon(Icons.favorite_border_rounded, size: 58, color: Colors.pink.shade200),
+                        const SizedBox(height: 10),
+                        Text(
+                          'Belum Ada Toko Favorit',
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.grey.shade700),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Ketuk ikon hati (♥) pada toko langgananmu untuk simpan di sini.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+                        ),
+                        const SizedBox(height: 12),
+                        ElevatedButton(
+                          onPressed: () => controller.showFavoritesOnly.value = false,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF059669),
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
+                          child: const Text('Lihat Semua Toko'),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }
+
               return ListView.separated(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: controller.merchants.length,
+                itemCount: visibleMerchants.length,
                 separatorBuilder: (_, _) => const SizedBox(height: 12),
                 itemBuilder: (context, index) {
-                  var m = controller.merchants[index];
+                  var m = visibleMerchants[index];
                   String name = m['name'] ?? 'Toko MaiMart';
                   String address = m['address'] ?? '';
                   String topProduct = m['top_product'] ?? 'Produk Lengkap';
@@ -459,6 +520,25 @@ class MartView extends StatelessWidget {
                                           ),
                                         ),
                                       ),
+                                    const SizedBox(width: 4),
+                                    Obx(() {
+                                      final isFav = controller.isMerchantFavorite(m['id']);
+                                      return InkWell(
+                                        onTap: () => controller.toggleMerchantFavorite(
+                                          m['id'],
+                                          merchantName: name,
+                                        ),
+                                        borderRadius: BorderRadius.circular(14),
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(3),
+                                          child: Icon(
+                                            isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                                            color: isFav ? Colors.pink.shade500 : Colors.grey.shade400,
+                                            size: 19,
+                                          ),
+                                        ),
+                                      );
+                                    }),
                                   ],
                                 ),
                                 const SizedBox(height: 3),
@@ -575,7 +655,7 @@ class MartView extends StatelessWidget {
 
   Widget _buildCategoryFilterChip(MartController controller, String label, String emoji) {
     return Obx(() {
-      final isSel = controller.selectedCategory.value == label;
+      final isSel = !controller.showFavoritesOnly.value && controller.selectedCategory.value == label;
       return Padding(
         padding: const EdgeInsets.only(right: 8, bottom: 4),
         child: FilterChip(
@@ -589,6 +669,7 @@ class MartView extends StatelessWidget {
           ),
           selected: isSel,
           onSelected: (val) {
+            controller.showFavoritesOnly.value = false;
             controller.fetchMerchants(category: val ? label : 'Semua');
           },
           selectedColor: const Color(0xFFECFDF5),
