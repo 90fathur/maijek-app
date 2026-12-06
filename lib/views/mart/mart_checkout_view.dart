@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../../controllers/mart_controller.dart';
 import '../../controllers/auth_controller.dart';
 import '../../core/utils.dart';
+import '../../widgets/quick_destination_chips.dart';
 import '../home/map_picker_view.dart';
 
 class MartCheckoutView extends StatelessWidget {
@@ -163,6 +165,20 @@ class MartCheckoutView extends StatelessWidget {
                       fontSize: 13,
                       color: controller.deliveryAddress.value.isNotEmpty ? Colors.grey.shade800 : Colors.grey.shade500,
                     ),
+                  ),
+                  const SizedBox(height: 8),
+                  QuickDestinationChips(
+                    accentColor: const Color(0xFF059669),
+                    fallbackPickerCenter: controller.deliveryLat.value != 0
+                        ? LatLng(controller.deliveryLat.value, controller.deliveryLng.value)
+                        : null,
+                    onPlaceSelected: (place) {
+                      controller.setDeliveryLocation(
+                        place.address,
+                        place.latLng.latitude,
+                        place.latLng.longitude,
+                      );
+                    },
                   ),
                   if (controller.deliveryDistance.value > 0) ...[
                     const SizedBox(height: 4),

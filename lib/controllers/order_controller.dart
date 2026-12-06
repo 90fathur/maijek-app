@@ -6,6 +6,7 @@ import 'dart:async';
 import '../core/api_client.dart';
 import '../core/order_sound_service.dart';
 import '../core/saved_places_helper.dart';
+import '../core/payment_pref_helper.dart';
 import '../widgets/long_distance_warning_dialog.dart';
 import 'auth_controller.dart';
 import 'home_controller.dart';
@@ -314,10 +315,20 @@ class OrderController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    _loadPreferredPayment();
     _loadMotorcycleIcon();
     _loadCarIcon();
     fetchSettings();
     fetchDynamicPromo();
+  }
+
+  Future<void> _loadPreferredPayment() async {
+    final pref = await PaymentPrefHelper.load();
+    if (pref == 'qris' && !isQrisAvailableForService(selectedVehicle.value)) {
+      paymentMethod.value = 'cash';
+    } else {
+      paymentMethod.value = pref;
+    }
   }
 
   Future<void> _loadMotorcycleIcon() async {
@@ -933,6 +944,7 @@ class OrderController extends GetxController {
           OrderSoundService.seedOrder('ride', orderId.toString(), 'pending');
         }
         await SavedPlacesHelper.recordRecentDestination(dropoffLocation.value, dropoffAddress.value);
+        await PaymentPrefHelper.save(paymentMethod.value);
         // Sinkronkan daftar pesanan aktif di HomeController
         if (Get.isRegistered<HomeController>()) {
           Get.find<HomeController>().checkActiveOrder();
@@ -963,6 +975,46 @@ class OrderController extends GetxController {
       Get.snackbar('Error', 'Terjadi kesalahan sistem');
     } finally {
       isLoading.value = false;
+    }
+  }
+
+  Future<void> swapLocations() async {
+    final oldPickupLoc = pickupLocation.value;
+    final oldPickupAddr = pickupAddress.value;
+    final oldDropoffLoc = dropoffLocation.value;
+    final oldDropoffAddr = dropoffAddress.value;
+
+    pickupLocation.value = oldDropoffLoc;
+    pickupAddress.value = oldDropoffAddr;
+    dropoffLocation.value = oldPickupLoc;
+    dropoffAddress.value = oldPickupAddr;
+
+    markers.remove(const MarkerId('pickup'));
+    markers.remove(const MarkerId('dropoff'));
+
+    if (pickupLocation.value.latitude != 0) {
+      _updateMarker(
+        'pickup',
+        pickupLocation.value,
+        'Penjemputan',
+        BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueBlue),
+      );
+    }
+    if (dropoffLocation.value.latitude != 0) {
+      _updateMarker(
+        'dropoff',
+        dropoffLocation.value,
+        'Tujuan',
+        BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
+      );
+    }
+
+    if (pickupLocation.value.latitude != 0 && dropoffLocation.value.latitude != 0) {
+      await calculateRoute();
+    } else {
+      polylines.clear();
+      distanceKm.value = 0.0;
+      price.value = 0;
     }
   }
 

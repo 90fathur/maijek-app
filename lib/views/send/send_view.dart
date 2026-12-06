@@ -114,6 +114,21 @@ class _SendViewState extends State<SendView> {
     }
   }
 
+  Future<void> _handleSwapLocations() async {
+    await orderController.swapLocations();
+    if (mounted &&
+        orderController.pickupLocation.value.latitude != 0 &&
+        orderController.dropoffLocation.value.latitude != 0) {
+      final p = orderController.pickupLocation.value;
+      final d = orderController.dropoffLocation.value;
+      final bounds = LatLngBounds(
+        southwest: LatLng(p.latitude < d.latitude ? p.latitude : d.latitude, p.longitude < d.longitude ? p.longitude : d.longitude),
+        northeast: LatLng(p.latitude > d.latitude ? p.latitude : d.latitude, p.longitude > d.longitude ? p.longitude : d.longitude),
+      );
+      mapController?.animateCamera(CameraUpdate.newLatLngBounds(bounds, 100));
+    }
+  }
+
   void _onMapCreated(GoogleMapController controller) {
     mapController = controller;
     _getUserLocation();
@@ -324,13 +339,37 @@ class _SendViewState extends State<SendView> {
                   ),
                 ),
                 
-                // Connecting Line
-                Container(
-                  margin: const EdgeInsets.only(left: 9, top: 4, bottom: 4),
-                  height: 20,
-                  width: 2,
-                  color: Colors.grey.shade300,
-                  alignment: Alignment.centerLeft,
+                // Connecting Line + Swap Points Button
+                Row(
+                  children: [
+                    Container(
+                      margin: const EdgeInsets.only(left: 9, top: 2, bottom: 2),
+                      height: 20,
+                      width: 2,
+                      color: Colors.grey.shade300,
+                    ),
+                    const Spacer(),
+                    InkWell(
+                      onTap: _handleSwapLocations,
+                      borderRadius: BorderRadius.circular(14),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: Colors.grey.shade300),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.swap_vert_rounded, size: 15, color: AppTheme.primaryBlue),
+                            SizedBox(width: 3),
+                            Text('Tukar', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.primaryBlue)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 
                 // Dropoff Row
@@ -452,7 +491,22 @@ class _SendViewState extends State<SendView> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text('Pilih Layanan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Pilih Layanan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              TextButton.icon(
+                onPressed: _handleSwapLocations,
+                icon: const Icon(Icons.swap_vert_rounded, size: 16, color: AppTheme.primaryBlue),
+                label: const Text('Tukar Titik', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.primaryBlue)),
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 12),
           
           // Vehicle Options List

@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import '../core/api_client.dart';
+import '../core/payment_pref_helper.dart';
+import '../core/saved_places_helper.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:geolocator/geolocator.dart';
 import '../core/utils.dart';
 import 'auth_controller.dart';
@@ -155,8 +158,18 @@ class MartController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    _loadPreferredPayment();
     fetchSettings();
     fetchMerchants();
+  }
+
+  Future<void> _loadPreferredPayment() async {
+    final pref = await PaymentPrefHelper.load(allowSplit: false);
+    if (pref == 'qris' && !isQrisActive.value) {
+      paymentMethod.value = 'cash';
+    } else {
+      paymentMethod.value = pref;
+    }
   }
 
   Future<void> fetchSettings() async {
@@ -725,6 +738,8 @@ class MartController extends GetxController {
       });
 
       if (response.statusCode == 201 || response.statusCode == 200) {
+        await PaymentPrefHelper.save(paymentMethod);
+        await SavedPlacesHelper.recordRecentDestination(LatLng(lat, lng), address);
         cart.clear();
         currentMerchantId.value = '';
         currentMerchantName.value = '';

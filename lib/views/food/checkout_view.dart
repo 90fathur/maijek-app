@@ -7,6 +7,8 @@ import '../../controllers/home_controller.dart';
 import '../../controllers/auth_controller.dart';
 import '../../core/theme.dart';
 import '../../core/contact_helper.dart';
+import '../../widgets/quick_destination_chips.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../wallet/topup_view.dart';
 import '../wallet/insufficient_balance_sheet.dart';
 
@@ -238,7 +240,20 @@ class CheckoutView extends StatelessWidget {
                               label: const Text('Ubah Titik Lokasi Peta', style: TextStyle(color: AppTheme.primaryBlue, fontWeight: FontWeight.bold)),
                             ),
                           ),
-                          const SizedBox(height: 8),
+                          QuickDestinationChips(
+                            fallbackPickerCenter: controller.deliveryLat.value != 0
+                                ? LatLng(controller.deliveryLat.value, controller.deliveryLng.value)
+                                : null,
+                            onPlaceSelected: (place) {
+                              controller.setDeliveryLocation(
+                                place.address,
+                                place.latLng.latitude,
+                                place.latLng.longitude,
+                              );
+                            },
+                            padding: const EdgeInsets.only(top: 4, bottom: 8),
+                          ),
+                          const SizedBox(height: 4),
                           TextField(
                             controller: detailController,
                             decoration: InputDecoration(
