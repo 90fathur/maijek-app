@@ -1,8 +1,11 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme.dart';
 import '../../core/contact_helper.dart';
+import '../../core/utils.dart';
 import '../../controllers/auth_controller.dart';
 import 'edit_profile_view.dart';
 import 'cs_chat_view.dart';
@@ -36,6 +39,14 @@ class ProfileView extends StatelessWidget {
         String customerTier = (user['customer_tier'] ?? (totalOrdersCompleted >= 10 ? 'Pelanggan Setia' : (totalOrdersCompleted >= 3 ? 'Pelanggan Aktif' : (totalOrdersCompleted >= 1 ? 'Mencoba Layanan' : 'Pelanggan Baru')))).toString();
         int totalRideOrders = int.tryParse(user['total_ride_orders']?.toString() ?? '0') ?? 0;
         int totalFoodOrders = int.tryParse(user['total_food_orders']?.toString() ?? '0') ?? 0;
+
+        bool referralEnabled = user['referral_enabled'] != false && user['referral_enabled']?.toString() != '0';
+        String referralCode = (user['referral_code'] ?? '').toString().trim();
+        int referrerBonus = int.tryParse(user['referral_referrer_bonus']?.toString() ?? '5000') ?? 5000;
+        int refereeBonus = int.tryParse(user['referral_referee_bonus']?.toString() ?? '3000') ?? 3000;
+        int minOrderAmt = int.tryParse(user['referral_min_order_amount']?.toString() ?? '10000') ?? 10000;
+        int invitedCount = int.tryParse(user['referral_invited_count']?.toString() ?? '0') ?? 0;
+        int rewardedCount = int.tryParse(user['referral_rewarded_count']?.toString() ?? '0') ?? 0;
 
         return RefreshIndicator(
           onRefresh: () => authController.fetchProfile(),
@@ -271,6 +282,160 @@ class ProfileView extends StatelessWidget {
                 ],
               ),
             ),
+            if (referralEnabled && referralCode.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF5B21B6), Color(0xFF7C3AED)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF7C3AED).withValues(alpha: 0.25),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.18),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.card_giftcard_rounded, color: Color(0xFFFDE68A), size: 22),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Undang Teman & Dapat Saldo',
+                                style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
+                              ),
+                              Text(
+                                refereeBonus > 0
+                                    ? 'Bonus ${Formatter.currency(referrerBonus)} untukmu & ${Formatter.currency(refereeBonus)} untuk teman!'
+                                    : 'Dapat bonus Mai-Pay ${Formatter.currency(referrerBonus)} per teman!',
+                                style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 11.5),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'KODE REFERRAL ANDA',
+                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey.shade600, letterSpacing: 0.6),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  referralCode,
+                                  style: const TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w900,
+                                    color: Color(0xFF4C1D95),
+                                    letterSpacing: 1.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () {
+                              Clipboard.setData(ClipboardData(text: referralCode));
+                              Get.snackbar(
+                                'Kode Disalin',
+                                'Kode referral $referralCode siap dibagikan!',
+                                snackPosition: SnackPosition.TOP,
+                                backgroundColor: const Color(0xFF5B21B6),
+                                colorText: Colors.white,
+                                duration: const Duration(seconds: 2),
+                              );
+                            },
+                            icon: const Icon(Icons.copy_rounded, size: 15),
+                            label: const Text('Salin', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: const Color(0xFF5B21B6),
+                              side: const BorderSide(color: Color(0xFFDDD6FE)),
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          ElevatedButton.icon(
+                            onPressed: () async {
+                              final bonusLine = refereeBonus > 0
+                                  ? 'dan dapat bonus Mai-Pay ${Formatter.currency(refereeBonus)} setelah order pertama!'
+                                  : 'untuk nikmati layanan ojek & kurir lokal Maijek!';
+                              final msg = Uri.encodeComponent(
+                                'Yuk pakai aplikasi Maijek! Daftar dengan kode referral aku *$referralCode* $bonusLine',
+                              );
+                              final uri = Uri.parse('https://wa.me/?text=$msg');
+                              try {
+                                await launchUrl(uri, mode: LaunchMode.externalApplication);
+                              } catch (_) {
+                                Get.snackbar('Info', 'Tidak dapat membuka WhatsApp');
+                              }
+                            },
+                            icon: const Icon(Icons.share_rounded, size: 15),
+                            label: const Text('Bagikan', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF10B981),
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          '$invitedCount teman bergabung • $rewardedCount cair',
+                          style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 11.5, fontWeight: FontWeight.w600),
+                        ),
+                        Text(
+                          'Min. order ${Formatter.currency(minOrderAmt)}',
+                          style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 11),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 24),
 
             // Informasi Akun & Keamanan

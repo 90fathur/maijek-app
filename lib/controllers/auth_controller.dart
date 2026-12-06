@@ -177,7 +177,7 @@ class AuthController extends GetxController {
     }
   }
 
-  Future<bool> register(String name, String phone, {String? email, File? photoFile}) async {
+  Future<bool> register(String name, String phone, {String? email, File? photoFile, String? referralCode}) async {
     isLoading.value = true;
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -200,6 +200,8 @@ class AuthController extends GetxController {
             'phone': cleanPhone,
             'email': (email != null && email.trim().isNotEmpty) ? email.trim() : '',
             'device_id': deviceId,
+            if (referralCode != null && referralCode.trim().isNotEmpty)
+              'referral_code': referralCode.trim().toUpperCase(),
           },
           fileKey: 'photo',
           filePath: photoFile.path,
@@ -211,6 +213,8 @@ class AuthController extends GetxController {
           'phone': cleanPhone,
           'email': (email != null && email.trim().isNotEmpty) ? email.trim() : '',
           'device_id': deviceId,
+          if (referralCode != null && referralCode.trim().isNotEmpty)
+            'referral_code': referralCode.trim().toUpperCase(),
         });
       }
 

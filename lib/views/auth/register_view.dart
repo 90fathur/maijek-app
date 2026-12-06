@@ -1,8 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../core/api_client.dart';
 import '../../core/theme.dart';
+import '../../core/utils.dart';
 import '../../controllers/auth_controller.dart';
 
 class RegisterView extends StatefulWidget {
@@ -19,6 +22,11 @@ class _RegisterViewState extends State<RegisterView> {
   final TextEditingController nameC = TextEditingController();
   final TextEditingController phoneC = TextEditingController();
   final TextEditingController emailC = TextEditingController();
+  final TextEditingController referralC = TextEditingController();
+
+  bool _referralEnabled = true;
+  int _refereeBonus = 3000;
+  int _minOrderAmount = 10000;
 
   File? _selectedPhoto;
   final ImagePicker _picker = ImagePicker();
@@ -34,6 +42,25 @@ class _RegisterViewState extends State<RegisterView> {
         phoneC.text = Get.arguments['phone'].toString();
       }
     }
+    _loadReferralConfig();
+  }
+
+  Future<void> _loadReferralConfig() async {
+    try {
+      final res = await ApiClient.get('/settings');
+      if (res.statusCode == 200) {
+        final body = jsonDecode(res.body);
+        final data = body['data'];
+        if (mounted && data is Map) {
+          setState(() {
+            final enabledRaw = data['referral_enabled'];
+            _referralEnabled = enabledRaw == null || (enabledRaw.toString() != '0' && enabledRaw != false);
+            _refereeBonus = int.tryParse((data['referral_referee_bonus'] ?? '3000').toString()) ?? 3000;
+            _minOrderAmount = int.tryParse((data['referral_min_order_amount'] ?? '10000').toString()) ?? 10000;
+          });
+        }
+      }
+    } catch (_) {}
   }
 
   @override
@@ -41,6 +68,7 @@ class _RegisterViewState extends State<RegisterView> {
     nameC.dispose();
     phoneC.dispose();
     emailC.dispose();
+    referralC.dispose();
     super.dispose();
   }
 
@@ -204,6 +232,7 @@ class _RegisterViewState extends State<RegisterView> {
       normalizedPhone,
       email: emailC.text,
       photoFile: _selectedPhoto,
+      referralCode: _referralEnabled ? referralC.text.trim() : null,
     );
   }
 
@@ -487,6 +516,53 @@ class _RegisterViewState extends State<RegisterView> {
                         'Digunakan untuk pengiriman bukti pembayaran digital (e-receipt).',
                         style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
                       ),
+                      if (_referralEnabled) ...[
+                        const SizedBox(height: 18),
+                        RichText(
+                          text: TextSpan(
+                            text: 'Kode Referral Teman ',
+                            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppTheme.textMain),
+                            children: [
+                              TextSpan(
+                                text: '(Opsional)',
+                                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.normal, color: Colors.grey.shade500),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        TextFormField(
+                          controller: referralC,
+                          textCapitalization: TextCapitalization.characters,
+                          decoration: InputDecoration(
+                            hintText: 'Contoh: MJAND001',
+                            hintStyle: TextStyle(color: Colors.grey.shade400),
+                            prefixIcon: const Icon(Icons.card_giftcard_rounded, color: Color(0xFF7E22CE), size: 20),
+                            filled: true,
+                            fillColor: AppTheme.backgroundLight,
+                            contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(color: Colors.grey.shade300),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(color: Colors.grey.shade300),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(color: Color(0xFF7E22CE), width: 1.5),
+                            ),
+                          ),
+                        ),
+                        if (_refereeBonus > 0) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            'Dapat bonus Mai-Pay ${Formatter.currency(_refereeBonus)} setelah order pertama min. ${Formatter.currency(_minOrderAmount)} selesai.',
+                            style: TextStyle(fontSize: 11.5, color: Colors.deepPurple.shade600, fontWeight: FontWeight.w500),
+                          ),
+                        ],
+                      ],
                       const SizedBox(height: 20),
 
                       // Terms & Conditions Checkbox
