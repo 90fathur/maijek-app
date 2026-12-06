@@ -185,41 +185,47 @@ class _RideViewState extends State<RideView> {
             child: Row(
               children: [
                 _buildBackButton(),
-                const SizedBox(width: 12),
-                Obx(() {
-                  final isCar = orderController.selectedVehicle.value == 'car';
-                  return Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(24),
-                      boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 10, offset: Offset(0, 2))],
-                      border: Border.all(
-                        color: isCar ? const Color(0xFF0066CC).withValues(alpha: 0.3) : AppTheme.primaryNavy.withValues(alpha: 0.2),
-                        width: 1.5,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          isCar ? Icons.directions_car_rounded : Icons.two_wheeler_rounded,
-                          size: 18,
-                          color: isCar ? const Color(0xFF0066CC) : AppTheme.primaryNavy,
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Obx(() {
+                    final isCar = orderController.selectedVehicle.value == 'car';
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(24),
+                        boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 10, offset: Offset(0, 2))],
+                        border: Border.all(
+                          color: isCar ? const Color(0xFF0066CC).withValues(alpha: 0.3) : AppTheme.primaryNavy.withValues(alpha: 0.2),
+                          width: 1.5,
                         ),
-                        const SizedBox(width: 8),
-                        Text(
-                          isCar ? 'MaiCar (Mobil)' : 'MaiRide (Motor)',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            isCar ? Icons.directions_car_rounded : Icons.two_wheeler_rounded,
+                            size: 18,
                             color: isCar ? const Color(0xFF0066CC) : AppTheme.primaryNavy,
                           ),
-                        ),
-                      ],
-                    ),
-                  );
-                }),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              isCar ? 'MaiCar (Mobil)' : 'MaiRide (Motor)',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                                color: isCar ? const Color(0xFF0066CC) : AppTheme.primaryNavy,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Align(
@@ -286,13 +292,23 @@ class _RideViewState extends State<RideView> {
     bool isPickup = orderController.currentState.value == OrderState.selectingPickup;
     
     return Container(
-      padding: const EdgeInsets.all(24),
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.78,
+      ),
+      padding: EdgeInsets.only(
+        left: 24,
+        right: 24,
+        top: 24,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+      ),
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 20, offset: Offset(0, -5))],
       ),
-      child: Column(
+      child: SingleChildScrollView(
+        physics: const ClampingScrollPhysics(),
+        child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -508,27 +524,40 @@ class _RideViewState extends State<RideView> {
             ),
           )
         ],
+        ),
       ),
     );
   }
 
   Widget _buildPriceSheet() {
     return Container(
-      padding: const EdgeInsets.all(24),
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.80,
+      ),
+      padding: EdgeInsets.only(
+        left: 24,
+        right: 24,
+        top: 24,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+      ),
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 20, offset: Offset(0, -5))],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text('Pilih Layanan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-              TextButton.icon(
+      child: SingleChildScrollView(
+        physics: const ClampingScrollPhysics(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Expanded(
+                  child: Text('Pilih Layanan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                ),
+                TextButton.icon(
                 onPressed: _handleSwapLocations,
                 icon: const Icon(Icons.swap_vert_rounded, size: 16, color: AppTheme.primaryBlue),
                 label: const Text('Tukar Titik', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.primaryBlue)),
@@ -905,6 +934,7 @@ class _RideViewState extends State<RideView> {
             ),
           ))
         ],
+        ),
       ),
     );
   }

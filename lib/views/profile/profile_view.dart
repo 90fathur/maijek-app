@@ -341,18 +341,25 @@ class ProfileView extends StatelessWidget {
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: Row(
+                      child: Wrap(
+                        spacing: 10,
+                        runSpacing: 8,
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'KODE REFERRAL ANDA',
-                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey.shade600, letterSpacing: 0.6),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'KODE REFERRAL ANDA',
+                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey.shade600, letterSpacing: 0.6),
+                              ),
+                              const SizedBox(height: 2),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
                                   referralCode,
                                   style: const TextStyle(
                                     fontSize: 18,
@@ -361,76 +368,86 @@ class ProfileView extends StatelessWidget {
                                     letterSpacing: 1.5,
                                   ),
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
-                          OutlinedButton.icon(
-                            onPressed: () {
-                              Clipboard.setData(ClipboardData(text: referralCode));
-                              Get.snackbar(
-                                'Kode Disalin',
-                                'Kode referral $referralCode siap dibagikan!',
-                                snackPosition: SnackPosition.TOP,
-                                backgroundColor: const Color(0xFF5B21B6),
-                                colorText: Colors.white,
-                                duration: const Duration(seconds: 2),
-                              );
-                            },
-                            icon: const Icon(Icons.copy_rounded, size: 15),
-                            label: const Text('Salin', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: const Color(0xFF5B21B6),
-                              side: const BorderSide(color: Color(0xFFDDD6FE)),
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                              minimumSize: Size.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          ElevatedButton.icon(
-                            onPressed: () async {
-                              final bonusLine = refereeBonus > 0
-                                  ? 'dan dapat bonus Mai-Pay ${Formatter.currency(refereeBonus)} setelah order pertama!'
-                                  : 'untuk nikmati layanan ojek & kurir lokal Maijek!';
-                              final msg = Uri.encodeComponent(
-                                'Yuk pakai aplikasi Maijek! Daftar dengan kode referral aku *$referralCode* $bonusLine',
-                              );
-                              final uri = Uri.parse('https://wa.me/?text=$msg');
-                              try {
-                                await launchUrl(uri, mode: LaunchMode.externalApplication);
-                              } catch (_) {
-                                Get.snackbar('Info', 'Tidak dapat membuka WhatsApp');
-                              }
-                            },
-                            icon: const Icon(Icons.share_rounded, size: 15),
-                            label: const Text('Bagikan', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF10B981),
-                              foregroundColor: Colors.white,
-                              elevation: 0,
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                              minimumSize: Size.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                            ),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: () {
+                                  Clipboard.setData(ClipboardData(text: referralCode));
+                                  Get.snackbar(
+                                    'Kode Disalin',
+                                    'Kode referral $referralCode siap dibagikan!',
+                                    snackPosition: SnackPosition.TOP,
+                                    backgroundColor: const Color(0xFF5B21B6),
+                                    colorText: Colors.white,
+                                    duration: const Duration(seconds: 2),
+                                  );
+                                },
+                                icon: const Icon(Icons.copy_rounded, size: 15),
+                                label: const Text('Salin', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: const Color(0xFF5B21B6),
+                                  side: const BorderSide(color: Color(0xFFDDD6FE)),
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                  minimumSize: Size.zero,
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                ),
+                              ),
+                              ElevatedButton.icon(
+                                onPressed: () async {
+                                  final bonusLine = refereeBonus > 0
+                                      ? 'dan dapat bonus Mai-Pay ${Formatter.currency(refereeBonus)} setelah order pertama!'
+                                      : 'untuk nikmati layanan ojek & kurir lokal Maijek!';
+                                  final msg = Uri.encodeComponent(
+                                    'Yuk pakai aplikasi Maijek! Daftar dengan kode referral aku *$referralCode* $bonusLine',
+                                  );
+                                  final uri = Uri.parse('https://wa.me/?text=$msg');
+                                  try {
+                                    await launchUrl(uri, mode: LaunchMode.externalApplication);
+                                  } catch (_) {
+                                    Get.snackbar('Info', 'Tidak dapat membuka WhatsApp');
+                                  }
+                                },
+                                icon: const Icon(Icons.share_rounded, size: 15),
+                                label: const Text('Bagikan', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF10B981),
+                                  foregroundColor: Colors.white,
+                                  elevation: 0,
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                  minimumSize: Size.zero,
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(height: 10),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          '$invitedCount teman bergabung • $rewardedCount cair',
-                          style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 11.5, fontWeight: FontWeight.w600),
-                        ),
-                        Text(
-                          'Min. order ${Formatter.currency(minOrderAmt)}',
-                          style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 11),
-                        ),
-                      ],
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        alignment: WrapAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            '$invitedCount teman bergabung • $rewardedCount cair',
+                            style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 11.5, fontWeight: FontWeight.w600),
+                          ),
+                          Text(
+                            'Min. order ${Formatter.currency(minOrderAmt)}',
+                            style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 11),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),

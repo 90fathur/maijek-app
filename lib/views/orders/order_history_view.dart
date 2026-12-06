@@ -691,6 +691,8 @@ class _OrderHistoryViewState extends State<OrderHistoryView> {
                           _reorderingKey == '${order['type'] ?? 'ride'}_${order['id']}'
                               ? 'Menyiapkan Pesanan...'
                               : 'Pesan Lagi',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                         ),
                         style: ElevatedButton.styleFrom(

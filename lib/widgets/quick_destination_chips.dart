@@ -107,11 +107,10 @@ class _QuickDestinationChipsState extends State<QuickDestinationChips> {
 
     return Padding(
       padding: widget.padding,
-      child: SizedBox(
-        height: 36,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          physics: const BouncingScrollPhysics(),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        child: Row(
           children: chips,
         ),
       ),
