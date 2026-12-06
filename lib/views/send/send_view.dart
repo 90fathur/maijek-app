@@ -8,6 +8,7 @@ import '../../core/map_style.dart';
 import '../../controllers/auth_controller.dart';
 import '../promo/promo_modal.dart';
 import '../../controllers/order_controller.dart';
+import '../../widgets/quick_destination_chips.dart';
 import '../home/location_search_view.dart';
 import '../home/map_picker_view.dart';
 import '../wallet/topup_view.dart';
@@ -372,7 +373,32 @@ class _SendViewState extends State<SendView> {
               ],
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 12),
+
+          // Shortcut Cepat: Rumah / Kantor / Tujuan Terakhir
+          QuickDestinationChips(
+            fallbackPickerCenter: orderController.dropoffLocation.value.latitude != 0
+                ? orderController.dropoffLocation.value
+                : orderController.pickupLocation.value,
+            onPlaceSelected: (place) async {
+              orderController.dropoffLocation.value = place.latLng;
+              orderController.dropoffAddress.value = place.address;
+              orderController.updateDropoffMarker();
+              await orderController.calculateRoute();
+              if (mounted &&
+                  orderController.pickupLocation.value.latitude != 0 &&
+                  orderController.dropoffLocation.value.latitude != 0) {
+                final p = orderController.pickupLocation.value;
+                final d = orderController.dropoffLocation.value;
+                final bounds = LatLngBounds(
+                  southwest: LatLng(p.latitude < d.latitude ? p.latitude : d.latitude, p.longitude < d.longitude ? p.longitude : d.longitude),
+                  northeast: LatLng(p.latitude > d.latitude ? p.latitude : d.latitude, p.longitude > d.longitude ? p.longitude : d.longitude),
+                );
+                mapController?.animateCamera(CameraUpdate.newLatLngBounds(bounds, 100));
+              }
+            },
+          ),
+          const SizedBox(height: 16),
           
           // Action Button
           SizedBox(

@@ -8,6 +8,7 @@ import '../../core/map_style.dart';
 import '../../controllers/auth_controller.dart';
 import '../promo/promo_modal.dart';
 import '../../controllers/order_controller.dart';
+import '../../widgets/quick_destination_chips.dart';
 import '../home/location_search_view.dart';
 import '../wallet/topup_view.dart';
 import '../wallet/insufficient_balance_sheet.dart';
@@ -1079,6 +1080,21 @@ class _TitipViewState extends State<TitipView> {
                   ),
                 ],
               ),
+            ),
+            const SizedBox(height: 10),
+            // Shortcut Cepat: Rumah / Kantor / Tujuan Terakhir
+            QuickDestinationChips(
+              accentColor: Colors.red.shade700,
+              fallbackPickerCenter: orderController.dropoffLocation.value.latitude != 0
+                  ? orderController.dropoffLocation.value
+                  : (_userCurrentLatLng ?? orderController.pickupLocation.value),
+              onPlaceSelected: (place) {
+                _geocodeSeq++;
+                orderController.dropoffLocation.value = place.latLng;
+                orderController.dropoffAddress.value = place.address;
+                orderController.removeDropoffMarker();
+                _moveCameraProgrammatically(place.latLng, zoom: 17);
+              },
             ),
             const SizedBox(height: 12),
             // Input Detail Tempat / Patokan Rumah

@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../../core/theme.dart';
+import '../../core/saved_places_helper.dart';
 import 'map_picker_view.dart';
 import '../../controllers/order_controller.dart';
 
@@ -285,17 +286,14 @@ class _LocationSearchViewState extends State<LocationSearchView> {
           );
           // Kita arahkan user ke MapPickerView untuk memilih lokasi
           final selectedLocation = await Get.to(() => const MapPickerView());
-          if (selectedLocation != null && selectedLocation is Map<String, dynamic>) {
-            final prefs = await SharedPreferences.getInstance();
-            if (title == 'Rumah') {
-              await prefs.setString('saved_home_lat', selectedLocation['lat'].toString());
-              await prefs.setString('saved_home_lng', selectedLocation['lng'].toString());
-              await prefs.setString('saved_home_address', selectedLocation['address'].toString());
-            } else {
-              await prefs.setString('saved_work_lat', selectedLocation['lat'].toString());
-              await prefs.setString('saved_work_lng', selectedLocation['lng'].toString());
-              await prefs.setString('saved_work_address', selectedLocation['address'].toString());
-            }
+          if (selectedLocation != null && selectedLocation is Map && selectedLocation['latLng'] is LatLng) {
+            final LatLng picked = selectedLocation['latLng'];
+            final String pickedAddr = (selectedLocation['address'] ?? title).toString();
+            await SavedPlacesHelper.saveNamedPlace(
+              isHome: title == 'Rumah',
+              latLng: picked,
+              address: pickedAddr,
+            );
             _loadSavedPlaces(); // Reload
             Get.snackbar('Sukses', 'Alamat $title berhasil disimpan!', backgroundColor: Colors.green, colorText: Colors.white);
           }

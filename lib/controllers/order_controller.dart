@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:async';
 import '../core/api_client.dart';
 import '../core/order_sound_service.dart';
+import '../core/saved_places_helper.dart';
 import 'auth_controller.dart';
 import 'home_controller.dart';
 import '../views/wallet/insufficient_balance_sheet.dart';
@@ -907,6 +908,7 @@ class OrderController extends GetxController {
         if (orderId != null) {
           OrderSoundService.seedOrder('ride', orderId.toString(), 'pending');
         }
+        await SavedPlacesHelper.recordRecentDestination(dropoffLocation.value, dropoffAddress.value);
         // Sinkronkan daftar pesanan aktif di HomeController
         if (Get.isRegistered<HomeController>()) {
           Get.find<HomeController>().checkActiveOrder();
