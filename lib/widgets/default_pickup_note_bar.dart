@@ -155,12 +155,16 @@ class _DefaultPickupNoteBarState extends State<DefaultPickupNoteBar> {
             children: [
               Icon(Icons.bookmark_added_rounded, size: 14, color: Colors.green.shade700),
               const SizedBox(width: 5),
-              Text(
-                'Patokan bawaan aktif',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.green.shade800,
+              Flexible(
+                child: Text(
+                  'Patokan bawaan aktif',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.green.shade800,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
               const SizedBox(width: 6),
