@@ -48,6 +48,7 @@ class FoodTrackingController extends GetxController with GetSingleTickerProvider
   Animation<double>? _lngTween;
   LatLng? _oldDriverLocation;
   double _currentBearing = 0.0;
+  int? _lastAssignedDriverId;
   BitmapDescriptor? _vehicleIcon;
   BitmapDescriptor? _carMarkerIcon;
   BitmapDescriptor? _motorcycleMarkerIcon;
@@ -325,7 +326,44 @@ class FoodTrackingController extends GetxController with GetSingleTickerProvider
     
     if (hasStaticPoints) _updateStaticMarkers();
 
-    if (order['driver_lat'] != null && order['driver_lng'] != null) {
+    final int? newDriverId = order['driver_id'] != null
+        ? int.tryParse(order['driver_id'].toString())
+        : null;
+    final String lowerSt = currentStatus.toLowerCase();
+
+    if (newDriverId == null || ['pending', 'accepted_by_merchant', 'processing', 'ready'].contains(lowerSt)) {
+      final bool hadDriver = _lastAssignedDriverId != null;
+      if (newDriverId == null) {
+        _lastAssignedDriverId = null;
+        driverLocation.value = null;
+        _oldDriverLocation = null;
+        markers.remove(const MarkerId('driver'));
+        if (hadDriver && ['ready', 'processing', 'accepted_by_merchant'].contains(lowerSt)) {
+          Get.snackbar(
+            'Mencari Kurir Pengganti 🔄',
+            'Kurir sebelumnya mengalami kendala. Sistem sedang mencarikan kurir lain.',
+            backgroundColor: Colors.orange.shade800,
+            colorText: Colors.white,
+            duration: const Duration(seconds: 4),
+          );
+        }
+      }
+    } else {
+      if (_lastAssignedDriverId != null && _lastAssignedDriverId != newDriverId) {
+        _oldDriverLocation = null;
+        markers.remove(const MarkerId('driver'));
+        Get.snackbar(
+          'Kurir Pengganti Ditemukan 🔄',
+          'Pesanan Anda sekarang ditangani oleh ${order['driver_name'] ?? 'kurir pengganti'}.',
+          backgroundColor: Colors.green.shade700,
+          colorText: Colors.white,
+          duration: const Duration(seconds: 4),
+        );
+      }
+      _lastAssignedDriverId = newDriverId;
+    }
+
+    if (order['driver_lat'] != null && order['driver_lng'] != null && newDriverId != null) {
       driverLocation.value = LatLng(double.parse(order['driver_lat'].toString()), double.parse(order['driver_lng'].toString()));
       _updateDriverMarker();
     }

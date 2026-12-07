@@ -36,6 +36,7 @@ class OrderTrackingController extends GetxController with GetSingleTickerProvide
   Timer? _pollingTimer;
   bool _isFetchingOrder = false;
   var isCancelling = false.obs;
+  int? _lastDriverId;
 
   // Koordinat statis tujuan dan jemput
   LatLng? pickupLocation;
@@ -240,6 +241,20 @@ class OrderTrackingController extends GetxController with GetSingleTickerProvide
         }
 
         if (order['driver_id'] != null) {
+          final int? newDriverId = int.tryParse(order['driver_id'].toString());
+          if (_lastDriverId != null && newDriverId != null && _lastDriverId != newDriverId) {
+            _oldDriverLocation = null;
+            markers.remove(const MarkerId('driver'));
+            Get.snackbar(
+              'Driver Pengganti Ditemukan 🔄',
+              'Pesanan Anda sekarang diteruskan oleh ${order['driver_name'] ?? 'driver pengganti'}.',
+              backgroundColor: Colors.green.shade700,
+              colorText: Colors.white,
+              duration: const Duration(seconds: 4),
+            );
+          }
+          _lastDriverId = newDriverId;
+
           driverData.value = {
             'order_id': order['id'],
             'name': order['driver_name'],
@@ -290,6 +305,22 @@ class OrderTrackingController extends GetxController with GetSingleTickerProvide
                 driverPlate: driverData.value?['vehicle_plate'],
               );
             }
+          }
+        } else {
+          final bool hadDriverBefore = driverData.value != null || _lastDriverId != null;
+          _lastDriverId = null;
+          driverData.value = null;
+          driverLocation.value = null;
+          _oldDriverLocation = null;
+          markers.remove(const MarkerId('driver'));
+          if (hadDriverBefore && status.value == 'pending') {
+            Get.snackbar(
+              'Mencari Driver Pengganti 🔄',
+              'Driver sebelumnya mengalami kendala. Sistem sedang mencarikan driver lain untuk Anda.',
+              backgroundColor: Colors.orange.shade800,
+              colorText: Colors.white,
+              duration: const Duration(seconds: 4),
+            );
           }
         }
         
