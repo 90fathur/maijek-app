@@ -56,6 +56,8 @@ class OrderTrackingController extends GetxController with GetSingleTickerProvide
   var discountAmount = 0.0.obs;
   var originalFare = 0.0.obs;
   var promoCode = ''.obs;
+  var stops = <Map<String, dynamic>>[].obs;
+  var stopFee = 0.0.obs;
 
   // Variabel Khusus Mai-Titip & Jastip
   var itemDescription = ''.obs;
@@ -209,6 +211,19 @@ class OrderTrackingController extends GetxController with GetSingleTickerProvide
         discountAmount.value = double.tryParse(order['discount_amount']?.toString() ?? '0') ?? 0;
         originalFare.value = orderPrice.value + discountAmount.value;
         promoCode.value = order['promo_code']?.toString() ?? '';
+
+        if (order['stops'] is List) {
+          final parsedStops = <Map<String, dynamic>>[];
+          for (final rawStop in (order['stops'] as List)) {
+            if (rawStop is Map) {
+              parsedStops.add(Map<String, dynamic>.from(rawStop));
+            }
+          }
+          stops.assignAll(parsedStops);
+        } else {
+          stops.clear();
+        }
+        stopFee.value = double.tryParse(order['stop_fee']?.toString() ?? '0') ?? 0;
         
         // Simpan data khusus Mai-Titip
         itemDescription.value = order['item_description']?.toString() ?? '';
@@ -348,7 +363,16 @@ class OrderTrackingController extends GetxController with GetSingleTickerProvide
   Future<void> _fetchRoutePolyline() async {
     if (pickupLocation == null || dropoffLocation == null) return;
     try {
-      final url = 'https://maps.googleapis.com/maps/api/directions/json?origin=${pickupLocation!.latitude},${pickupLocation!.longitude}&destination=${dropoffLocation!.latitude},${dropoffLocation!.longitude}&key=$_googleApiKey';
+      final wpList = stops
+          .map((s) {
+            final lat = double.tryParse((s['lat'] ?? 0).toString()) ?? 0.0;
+            final lng = double.tryParse((s['lng'] ?? 0).toString()) ?? 0.0;
+            return (lat != 0.0 && lng != 0.0) ? '$lat,$lng' : '';
+          })
+          .where((e) => e.isNotEmpty)
+          .toList();
+      final wpParam = wpList.isNotEmpty ? '&waypoints=${wpList.join('|')}' : '';
+      final url = 'https://maps.googleapis.com/maps/api/directions/json?origin=${pickupLocation!.latitude},${pickupLocation!.longitude}&destination=${dropoffLocation!.latitude},${dropoffLocation!.longitude}$wpParam&key=$_googleApiKey';
       final response = await http.get(Uri.parse(url));
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
@@ -439,6 +463,23 @@ class OrderTrackingController extends GetxController with GetSingleTickerProvide
         position: dropoffLocation!,
         icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
         infoWindow: InfoWindow(title: dTitle, snippet: dropoffAddress.value),
+      );
+    }
+    markers.removeWhere((key, _) => key.value.startsWith('stop_'));
+    for (int i = 0; i < stops.length; i++) {
+      final s = stops[i];
+      final double lat = double.tryParse((s['lat'] ?? 0).toString()) ?? 0.0;
+      final double lng = double.tryParse((s['lng'] ?? 0).toString()) ?? 0.0;
+      if (lat == 0.0 || lng == 0.0) continue;
+      final id = MarkerId('stop_$i');
+      markers[id] = Marker(
+        markerId: id,
+        position: LatLng(lat, lng),
+        icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueOrange),
+        infoWindow: InfoWindow(
+          title: 'Singgah ${i + 1}',
+          snippet: (s['address'] ?? '').toString(),
+        ),
       );
     }
   }
@@ -538,6 +579,11 @@ class OrderTrackingController extends GetxController with GetSingleTickerProvide
     List<LatLng> points = [];
     if (driverLocation.value != null) points.add(driverLocation.value!);
     if (pickupLocation != null) points.add(pickupLocation!);
+    for (final s in stops) {
+      final double lat = double.tryParse((s['lat'] ?? 0).toString()) ?? 0.0;
+      final double lng = double.tryParse((s['lng'] ?? 0).toString()) ?? 0.0;
+      if (lat != 0.0 && lng != 0.0) points.add(LatLng(lat, lng));
+    }
     if (dropoffLocation != null) points.add(dropoffLocation!);
 
     if (points.isEmpty) return;

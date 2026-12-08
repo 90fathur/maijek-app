@@ -11,6 +11,7 @@ import '../../controllers/order_controller.dart';
 import '../../widgets/quick_destination_chips.dart';
 import '../../widgets/default_pickup_note_bar.dart';
 import '../../widgets/nearby_driver_status_pill.dart';
+import '../../widgets/multi_stop_section.dart';
 import '../home/location_search_view.dart';
 import '../wallet/topup_view.dart';
 import '../wallet/insufficient_balance_sheet.dart';
@@ -1312,6 +1313,10 @@ class _TitipViewState extends State<TitipView> {
                 ),
               ],
             ),
+          ),
+          MultiStopSection(
+            orderController: orderController,
+            serviceMode: 'titip',
           ),
           // Ringkasan Belanjaan & Talangan
           Container(

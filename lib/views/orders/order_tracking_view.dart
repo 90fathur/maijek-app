@@ -1369,6 +1369,11 @@ class _OrderTrackingViewState extends State<OrderTrackingView> with SingleTicker
                   _buildStatusEtaCard(),
                   const SizedBox(height: 12),
 
+                  if (trackingController.stops.isNotEmpty) ...[
+                    _buildMultiStopTrackingCard(),
+                    const SizedBox(height: 12),
+                  ],
+
                   // JIKA MAI-TITIP: Tampilkan Stepper Tahapan, Rincian Belanjaan, Foto Struk, & Tagihan Cerdas
                   if (trackingController.isTitipOrder) ...[
                     _buildTitipStepTracker(),
@@ -1382,6 +1387,89 @@ class _OrderTrackingViewState extends State<OrderTrackingView> with SingleTicker
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMultiStopTrackingCard() {
+    final stopsList = trackingController.stops;
+    if (stopsList.isEmpty) return const SizedBox.shrink();
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.amber.shade50.withValues(alpha: 0.7),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.amber.shade300),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.alt_route_rounded, size: 17, color: Colors.amber.shade900),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Titik Singgah (${stopsList.length} Lokasi)',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Colors.amber.shade900),
+                ),
+              ),
+              if (trackingController.stopFee.value > 0)
+                Text(
+                  '+${Formatter.currency(trackingController.stopFee.value)}',
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Colors.amber.shade900),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ...List.generate(stopsList.length, (i) {
+            final s = stopsList[i];
+            final recipient = (s['recipient_name'] ?? '').toString().trim();
+            final item = (s['item_description'] ?? '').toString().trim();
+            final note = (s['note'] ?? '').toString().trim();
+            final extra = [
+              if (recipient.isNotEmpty) 'Penerima: $recipient',
+              if (item.isNotEmpty) item,
+              if (note.isNotEmpty) note,
+            ].join(' • ');
+            return Padding(
+              padding: EdgeInsets.only(bottom: i == stopsList.length - 1 ? 0 : 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 20,
+                    height: 20,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: Colors.orange.shade600, shape: BoxShape.circle),
+                    child: Text('${i + 1}', style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.bold)),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          (s['address'] ?? 'Titik Singgah ${i + 1}').toString(),
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.textMain),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        if (extra.isNotEmpty)
+                          Text(
+                            extra,
+                            style: TextStyle(fontSize: 11, color: Colors.grey.shade700),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
         ],
       ),
     );

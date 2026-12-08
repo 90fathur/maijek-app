@@ -1,0 +1,16 @@
+============================================================
+CATATAN RILIS GOOGLE PLAY CONSOLE - MAIJEK APP (PELANGGAN)
+============================================================
+Versi Aplikasi : v1.0.72
+Kode Rilis     : 77 (Versi Terbaru)
+File Bundle    : maijek_app_v1.0.72_77.aab
+Tanggal Rilis  : 8 Desember 2026
+
+------------------------------------------------------------
+--- TEKS SINGKAT UNTUK GOOGLE PLAY CONSOLE (What's New / Ada yang baru) ---
+Pembaruan v1.0.72:
+• Fitur Multi-Tujuan / Titik Singgah untuk Mai-Ride, Mai-Car, Mai-Send, dan Mai-Titip (tambah, ubah, dan hapus titik singgah sesuai kebutuhan).
+• Rincian khusus tiap titik singgah (catatan singgah, nama & no. HP penerima paket, atau daftar belanjaan).
+• Kalkulasi jarak jalan, estimasi tiba, marker peta, serta rincian ongkos singgah otomatis & transparan.
+• Pelacakan perjalanan langsung menampilkan titik singgah dan rute berurutan di peta.
+============================================================

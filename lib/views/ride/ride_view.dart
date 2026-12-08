@@ -11,6 +11,7 @@ import '../../controllers/order_controller.dart';
 import '../../widgets/quick_destination_chips.dart';
 import '../../widgets/default_pickup_note_bar.dart';
 import '../../widgets/nearby_driver_status_pill.dart';
+import '../../widgets/multi_stop_section.dart';
 import '../home/location_search_view.dart';
 import '../home/map_picker_view.dart';
 import '../wallet/topup_view.dart';
@@ -604,7 +605,11 @@ class _RideViewState extends State<RideView> {
             autoFillIfEmpty: !_hasReorderData,
             onApplyNote: (val) => orderController.notes.value = val,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
+          MultiStopSection(
+            orderController: orderController,
+            serviceMode: 'ride',
+          ),
 
           // Banner Promo Dinamis & Promo Tersedia
           Obx(() {

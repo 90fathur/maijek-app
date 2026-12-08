@@ -10,6 +10,7 @@ import '../promo/promo_modal.dart';
 import '../../controllers/order_controller.dart';
 import '../../widgets/quick_destination_chips.dart';
 import '../../widgets/nearby_driver_status_pill.dart';
+import '../../widgets/multi_stop_section.dart';
 import '../home/location_search_view.dart';
 import '../home/map_picker_view.dart';
 import '../wallet/topup_view.dart';
@@ -586,7 +587,11 @@ class _SendViewState extends State<SendView> {
             ),
           ),
 
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
+          MultiStopSection(
+            orderController: orderController,
+            serviceMode: 'send',
+          ),
           
           // Banner Promo Dinamis & Promo Tersedia
           Obx(() {

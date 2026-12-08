@@ -43,6 +43,82 @@ class OrderController extends GetxController {
   int get originalPrice => price.value + discount.value;
   bool get hasActivePromo => appliedPromo.value.isNotEmpty && appliedPromo.value != 'Tidak Ada' && promoAmount > 0;
 
+  // Multi-Stop (Titik Singgah - Dinamis dari Admin Settings)
+  var multiStopEnabled = true.obs;
+  var maxStopsAllowed = 3.obs;
+  var stopFeeMotor = 2000.obs;
+  var stopFeeMobil = 3000.obs;
+  var stops = <Map<String, dynamic>>[].obs;
+
+  bool _isCarService(String type) {
+    final t = type.toLowerCase();
+    return t == 'car' || t == 'mobil' || t == 'car_premium' || t == 'mai_car' || t.contains('mobil');
+  }
+
+  int perStopFeeForVehicle(String type) {
+    if (!multiStopEnabled.value) return 0;
+    return _isCarService(type) ? stopFeeMobil.value : stopFeeMotor.value;
+  }
+
+  int totalStopFeeForVehicle(String type) {
+    if (!multiStopEnabled.value || stops.isEmpty) return 0;
+    return stops.length * perStopFeeForVehicle(type);
+  }
+
+  bool get canAddMoreStops => multiStopEnabled.value && stops.length < maxStopsAllowed.value;
+
+  void _syncStopMarkers() {
+    markers.removeWhere((key, _) => key.value.startsWith('stop_'));
+    for (int i = 0; i < stops.length; i++) {
+      final s = stops[i];
+      final double lat = double.tryParse((s['lat'] ?? 0).toString()) ?? 0.0;
+      final double lng = double.tryParse((s['lng'] ?? 0).toString()) ?? 0.0;
+      if (lat == 0.0 || lng == 0.0) continue;
+      final id = MarkerId('stop_$i');
+      markers[id] = Marker(
+        markerId: id,
+        position: LatLng(lat, lng),
+        infoWindow: InfoWindow(
+          title: 'Singgah ${i + 1}',
+          snippet: (s['address'] ?? '').toString(),
+        ),
+        icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueOrange),
+      );
+    }
+  }
+
+  void addStop(Map<String, dynamic> stopData) {
+    if (!canAddMoreStops) return;
+    stops.add(Map<String, dynamic>.from(stopData));
+    _syncStopMarkers();
+    if (dropoffLocation.value.latitude != 0 && dropoffLocation.value.longitude != 0) {
+      calculateRoute();
+    }
+  }
+
+  void updateStop(int index, Map<String, dynamic> stopData) {
+    if (index < 0 || index >= stops.length) return;
+    stops[index] = Map<String, dynamic>.from(stopData);
+    _syncStopMarkers();
+    if (dropoffLocation.value.latitude != 0 && dropoffLocation.value.longitude != 0) {
+      calculateRoute();
+    }
+  }
+
+  void removeStop(int index) {
+    if (index < 0 || index >= stops.length) return;
+    stops.removeAt(index);
+    _syncStopMarkers();
+    if (dropoffLocation.value.latitude != 0 && dropoffLocation.value.longitude != 0) {
+      calculateRoute();
+    }
+  }
+
+  void clearStops() {
+    stops.clear();
+    _syncStopMarkers();
+  }
+
   // Pengaturan Cuaca Dinamis & Zona Hujan (Dual Weather Safety)
   var weatherZones = <dynamic>[].obs;
   var rainSurgeEnabled = true.obs;
@@ -137,7 +213,8 @@ class OrderController extends GetxController {
 
     // Tambahan Insentif Cuaca Hujan jika zona penjemputan sedang aktif hujan
     int surge = getRainSurgeForLocation(pickupLocation.value.latitude, pickupLocation.value.longitude, type);
-    return gross + surge;
+    int stopFee = totalStopFeeForVehicle(type);
+    return gross + surge + stopFee;
   }
 
   int calculateVehicleDiscount(String type) {
@@ -262,6 +339,9 @@ class OrderController extends GetxController {
     if (vehicleType.contains('titip') || vehicleType.contains('tani')) {
       baseMinutes += 12;
     }
+    if (stops.isNotEmpty) {
+      baseMinutes += stops.length * 5;
+    }
     
     if (baseMinutes < 3) baseMinutes = 3;
     return '$baseMinutes mnt';
@@ -297,6 +377,10 @@ class OrderController extends GetxController {
     if (vehicleType.contains('titip') || vehicleType.contains('tani')) {
       minMinutes += 10;
       maxMinutes = minMinutes + 12;
+    }
+    if (stops.isNotEmpty) {
+      minMinutes += stops.length * 5;
+      maxMinutes += stops.length * 6;
     }
 
     if (minMinutes < 3) minMinutes = 3;
@@ -542,6 +626,19 @@ class OrderController extends GetxController {
           if (body['data']['qris_maintenance_message'] != null && body['data']['qris_maintenance_message'].toString().isNotEmpty) {
             qrisMaintenanceMessage.value = body['data']['qris_maintenance_message'].toString();
           }
+          if (body['data']['multi_stop_enabled'] != null) {
+            multiStopEnabled.value = (body['data']['multi_stop_enabled'].toString() == '1' || body['data']['multi_stop_enabled'] == true);
+          }
+          if (body['data']['multi_stop_max_stops'] != null) {
+            final int parsedMax = int.tryParse(body['data']['multi_stop_max_stops'].toString()) ?? 3;
+            maxStopsAllowed.value = parsedMax < 1 ? 1 : (parsedMax > 5 ? 5 : parsedMax);
+          }
+          if (body['data']['multi_stop_fee_motor'] != null) {
+            stopFeeMotor.value = int.tryParse(body['data']['multi_stop_fee_motor'].toString()) ?? 2000;
+          }
+          if (body['data']['multi_stop_fee_mobil'] != null) {
+            stopFeeMobil.value = int.tryParse(body['data']['multi_stop_fee_mobil'].toString()) ?? 3000;
+          }
 
           if (paymentMethod.value == 'qris' && !isQrisAvailableForService(selectedVehicle.value)) {
             paymentMethod.value = 'cash';
@@ -726,16 +823,36 @@ class OrderController extends GetxController {
 
   Future<void> calculateRoute() async {
     currentState.value = OrderState.calculating;
+    _syncStopMarkers();
     
     try {
-      String url = 'https://maps.googleapis.com/maps/api/directions/json?origin=${pickupLocation.value.latitude},${pickupLocation.value.longitude}&destination=${dropoffLocation.value.latitude},${dropoffLocation.value.longitude}&key=$googleApiKey';
+      final activeStops = stops.where((s) {
+        final double lat = double.tryParse((s['lat'] ?? 0).toString()) ?? 0.0;
+        final double lng = double.tryParse((s['lng'] ?? 0).toString()) ?? 0.0;
+        return lat != 0.0 && lng != 0.0;
+      }).toList();
+
+      String waypointsParam = '';
+      if (activeStops.isNotEmpty) {
+        waypointsParam = '&waypoints=' + activeStops.map((s) => '${s['lat']},${s['lng']}').join('|');
+      }
+
+      String url = 'https://maps.googleapis.com/maps/api/directions/json?origin=${pickupLocation.value.latitude},${pickupLocation.value.longitude}&destination=${dropoffLocation.value.latitude},${dropoffLocation.value.longitude}$waypointsParam&key=$googleApiKey';
       var response = await http.get(Uri.parse(url));
       var data = jsonDecode(response.body);
 
       if (data['status'] == 'OK') {
         String encodedPolyline = data['routes'][0]['overview_polyline']['points'];
-        int distanceMeters = data['routes'][0]['legs'][0]['distance']['value'];
-        String durationStr = data['routes'][0]['legs'][0]['duration']['text'];
+        final List<dynamic> legs = (data['routes'][0]['legs'] as List<dynamic>? ?? []);
+        int distanceMeters = 0;
+        int totalDurationSec = 0;
+        for (final leg in legs) {
+          distanceMeters += (leg['distance']?['value'] as num?)?.toInt() ?? 0;
+          totalDurationSec += (leg['duration']?['value'] as num?)?.toInt() ?? 0;
+        }
+        String durationStr = totalDurationSec > 0
+            ? '${(totalDurationSec / 60).ceil()} mins'
+            : (legs.isNotEmpty ? (legs[0]['duration']?['text'] ?? '').toString() : '');
         
         // Terjemahkan "mins" ke "mnt" agar lebih Indonesia
         durationText.value = durationStr.replaceAll('mins', 'mnt').replaceAll('min', 'mnt').replaceAll('hours', 'jam').replaceAll('hour', 'jam');
@@ -784,7 +901,7 @@ class OrderController extends GetxController {
 
         // Tambahan Insentif Cuaca Hujan jika zona penjemputan sedang aktif hujan
         int rainSurge = getRainSurgeForLocation(pickupLocation.value.latitude, pickupLocation.value.longitude, selectedVehicle.value);
-        price.value += rainSurge;
+        price.value += rainSurge + totalStopFeeForVehicle(selectedVehicle.value);
 
         // Apply discount if any
         if (appliedPromo.value.isNotEmpty && appliedPromo.value != 'Tidak Ada' && promoAmount > 0) {
@@ -931,6 +1048,7 @@ class OrderController extends GetxController {
         'item_description': itemDescription.value,
         'item_weight': itemWeight.value,
         'titip_item_price': titipItemPrice.value,
+        'stops': stops.toList(),
         'estimated_time': currentEstimatedArrival,
         'estimated_duration': currentEstimatedDuration,
       });
@@ -1052,6 +1170,29 @@ class OrderController extends GetxController {
       _updateMarker('dropoff', dLoc, 'Tujuan', BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed));
     }
 
+    stops.clear();
+    if (order['stops'] is List) {
+      for (final rawStop in (order['stops'] as List)) {
+        if (rawStop is Map) {
+          final sLat = double.tryParse((rawStop['lat'] ?? 0).toString()) ?? 0.0;
+          final sLng = double.tryParse((rawStop['lng'] ?? 0).toString()) ?? 0.0;
+          if (sLat != 0.0 && sLng != 0.0) {
+            stops.add({
+              'address': (rawStop['address'] ?? '').toString(),
+              'lat': sLat,
+              'lng': sLng,
+              'note': (rawStop['note'] ?? '').toString(),
+              'recipient_name': (rawStop['recipient_name'] ?? '').toString(),
+              'recipient_phone': (rawStop['recipient_phone'] ?? '').toString(),
+              'item_description': (rawStop['item_description'] ?? '').toString(),
+              'estimated_cost': double.tryParse((rawStop['estimated_cost'] ?? 0).toString()) ?? 0.0,
+            });
+          }
+        }
+      }
+    }
+    _syncStopMarkers();
+
     if (pLat != 0.0 && pLng != 0.0 && dLat != 0.0 && dLng != 0.0) {
       await calculateRoute();
     } else if (pLat != 0.0 && pLng != 0.0) {
@@ -1069,6 +1210,7 @@ class OrderController extends GetxController {
     dropoffAddress.value = '';
     appliedPromo.value = '';
     discount.value = 0;
+    stops.clear();
     hasFetchedNearbyDrivers.value = false;
   }
 
