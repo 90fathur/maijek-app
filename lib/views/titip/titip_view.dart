@@ -1021,9 +1021,12 @@ class _TitipViewState extends State<TitipView> {
           // Tahap 2: Shortcut Cari Otomatis Toko Terdekat (Database Maijek + Google Places Nearby)
           Row(
             children: [
-              const Text(
-                'Carikan Terdekat 1-Tap:',
-                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppTheme.textMuted),
+              const Flexible(
+                child: Text(
+                  'Carikan Terdekat 1-Tap:',
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppTheme.textMuted),
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
               if (_isSearchingNearbyStore) ...[
                 const SizedBox(width: 8),
@@ -1165,9 +1168,12 @@ class _TitipViewState extends State<TitipView> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       elevation: 2,
                     ),
-                    child: Text(
-                      hasDropoff ? 'Antar ke Lokasi Saya & Cek Ongkir ➔' : 'Konfirmasi Toko & Lanjut Titik Antar ➔',
-                      style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, color: Colors.white),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        hasDropoff ? 'Antar ke Lokasi Saya & Cek Ongkir ➔' : 'Konfirmasi Toko & Lanjut Titik Antar ➔',
+                        style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, color: Colors.white),
+                      ),
                     ),
                   ),
                 ),
@@ -1852,26 +1858,35 @@ class _TitipViewState extends State<TitipView> {
                 )),
                 const SizedBox(height: 6),
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text('Estimasi Talangan: ', style: TextStyle(fontSize: 11, color: AppTheme.textMuted)),
-                    Obx(() {
-                      int price = orderController.titipItemPrice.value.toInt();
-                      if (price <= 0) {
-                        return const Text(
-                          'Konfirmasi Driver di Toko',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF7E22CE)),
+                    Expanded(
+                      child: Obx(() {
+                        int price = orderController.titipItemPrice.value.toInt();
+                        if (price <= 0) {
+                          return const Text(
+                            'Konfirmasi Driver di Toko',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF7E22CE)),
+                          );
+                        }
+                        String formattedPrice = 'Rp ${price.toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')}';
+                        return Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                text: formattedPrice,
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.teal.shade900),
+                              ),
+                              const TextSpan(
+                                text: ' (Tunai / QRIS Driver)',
+                                style: TextStyle(fontSize: 10, color: AppTheme.textMuted),
+                              ),
+                            ],
+                          ),
                         );
-                      }
-                      String formattedPrice = 'Rp ${price.toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')}';
-                      return Text(
-                        formattedPrice,
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.teal.shade900),
-                      );
-                    }),
-                    Obx(() => Text(
-                      orderController.titipItemPrice.value > 0 ? ' (Tunai / QRIS Driver)' : '',
-                      style: const TextStyle(fontSize: 10, color: AppTheme.textMuted),
-                    )),
+                      }),
+                    ),
                   ],
                 ),
                 if (orderController.notes.value.isNotEmpty) ...[
