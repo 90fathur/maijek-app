@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:geolocator/geolocator.dart';
 import '../../core/theme.dart';
 import '../../core/map_style.dart';
+import '../../core/last_titip_helper.dart';
 import '../../controllers/auth_controller.dart';
 import '../promo/promo_modal.dart';
 import '../../controllers/order_controller.dart';
@@ -39,9 +40,33 @@ class _TitipViewState extends State<TitipView> {
 
   // Step Wizard: 1 = Mau Pesan Apa?, 2 = Beli di Mana?, 3 = Diantar ke Mana?, 4 = Ringkasan & Cari Driver
   int _step = 1;
+  bool _isPriceUnknown = false;
+  bool _isFreeStoreMode = false;
+  bool _isSearchingNearbyStore = false;
+  String _activeNearbyChip = '';
+  Map<String, dynamic>? _lastTitipPreset;
   final TextEditingController _itemDescController = TextEditingController();
   final TextEditingController _itemPriceController = TextEditingController();
   final TextEditingController _placeDetailController = TextEditingController();
+  final TextEditingController _freeStoreHintController = TextEditingController();
+
+  void _syncNotesWithTitipTags() {
+    final List<String> tags = [];
+    if (_isFreeStoreMode) {
+      final hint = _freeStoreHintController.text.trim();
+      tags.add(hint.isNotEmpty
+          ? '[TOKO BEBAS - CARIKAN TERDEKAT: $hint]'
+          : '[TOKO BEBAS - CARIKAN TERDEKAT]');
+    }
+    if (_isPriceUnknown) {
+      tags.add('[Harga belanja dikonfirmasi driver di toko]');
+    }
+    final userNote = _placeDetailController.text.trim();
+    if (userNote.isNotEmpty) {
+      tags.add(userNote);
+    }
+    orderController.notes.value = tags.join('\n');
+  }
 
   @override
   void initState() {
@@ -69,8 +94,67 @@ class _TitipViewState extends State<TitipView> {
         _itemPriceController.text = orderController.titipItemPrice.value.toInt().toString();
       }
       _placeDetailController.text = orderController.notes.value;
+      _loadLastTitipPreset();
     }
     orderController.startPollingNearbyDrivers();
+  }
+
+  Future<void> _loadLastTitipPreset() async {
+    final preset = await LastTitipHelper.load();
+    if (!mounted || preset == null) return;
+    setState(() {
+      _lastTitipPreset = preset;
+    });
+  }
+
+  void _applyLastTitipPreset(Map<String, dynamic> preset) {
+    final desc = (preset['item_description'] ?? '').toString().trim();
+    final double itemPrice = double.tryParse((preset['titip_item_price'] ?? 0).toString()) ?? 0.0;
+    final bool isPriceUnknown = preset['is_price_unknown'] == true || itemPrice <= 0;
+    final bool isFreeStore = preset['is_free_store'] == true;
+    final String storeHint = (preset['store_hint'] ?? '').toString();
+    final double pLat = double.tryParse((preset['pickup_lat'] ?? 0).toString()) ?? 0.0;
+    final double pLng = double.tryParse((preset['pickup_lng'] ?? 0).toString()) ?? 0.0;
+    final String pAddr = (preset['pickup_address'] ?? '').toString();
+
+    setState(() {
+      _itemDescController.text = desc;
+      _isPriceUnknown = isPriceUnknown;
+      if (isPriceUnknown) {
+        _itemPriceController.clear();
+      } else {
+        _itemPriceController.text = itemPrice.toInt().toString();
+      }
+      _isFreeStoreMode = isFreeStore;
+      _freeStoreHintController.text = storeHint;
+      _activeNearbyChip = '';
+      if (isFreeStore) {
+        _storeNameFromDb = 'Pilihan Driver Terdekat';
+      } else if (pAddr.isNotEmpty) {
+        _storeNameFromDb = pAddr.split(' — ').first;
+      }
+    });
+
+    orderController.itemDescription.value = desc;
+    orderController.titipItemPrice.value = isPriceUnknown ? 0.0 : itemPrice;
+
+    if (pLat != 0.0 && pLng != 0.0) {
+      final loc = LatLng(pLat, pLng);
+      orderController.pickupLocation.value = loc;
+      orderController.pickupAddress.value = pAddr;
+      orderController.removePickupMarker();
+    }
+
+    _syncNotesWithTitipTags();
+    Get.snackbar(
+      'Titipan Terakhir Diterapkan',
+      'Barang & toko dari pesanan terakhir sudah diisi. Ketuk Lanjut atau edit bila perlu.',
+      snackPosition: SnackPosition.TOP,
+      backgroundColor: const Color(0xFF7E22CE),
+      colorText: Colors.white,
+      duration: const Duration(seconds: 2),
+      margin: const EdgeInsets.all(12),
+    );
   }
 
   Future<void> _initReorderTitip(Map<String, dynamic> reorder) async {
@@ -100,6 +184,7 @@ class _TitipViewState extends State<TitipView> {
     _itemDescController.dispose();
     _itemPriceController.dispose();
     _placeDetailController.dispose();
+    _freeStoreHintController.dispose();
     super.dispose();
   }
 
@@ -146,11 +231,17 @@ class _TitipViewState extends State<TitipView> {
 
   void _fitRouteBounds() {
     if (orderController.pickupLocation.value.latitude != 0 && orderController.dropoffLocation.value.latitude != 0) {
+      final p = orderController.pickupLocation.value;
+      final d = orderController.dropoffLocation.value;
+      if ((p.latitude - d.latitude).abs() < 0.0001 && (p.longitude - d.longitude).abs() < 0.0001) {
+        mapController?.animateCamera(CameraUpdate.newLatLngZoom(p, 16));
+        return;
+      }
       LatLngBounds bounds;
-      if (orderController.pickupLocation.value.latitude > orderController.dropoffLocation.value.latitude) {
-        bounds = LatLngBounds(southwest: orderController.dropoffLocation.value, northeast: orderController.pickupLocation.value);
+      if (p.latitude > d.latitude) {
+        bounds = LatLngBounds(southwest: d, northeast: p);
       } else {
-        bounds = LatLngBounds(southwest: orderController.pickupLocation.value, northeast: orderController.dropoffLocation.value);
+        bounds = LatLngBounds(southwest: p, northeast: d);
       }
       mapController?.animateCamera(CameraUpdate.newLatLngBounds(bounds, 80));
     }
@@ -201,6 +292,8 @@ class _TitipViewState extends State<TitipView> {
       final target = _currentMapCenter!;
       // Geser manual oleh pengguna -> reset nama toko lama agar koordinat & teks alamat selalu sejalan
       _storeNameFromDb = '';
+      _isFreeStoreMode = false;
+      _activeNearbyChip = '';
       orderController.pickupLocation.value = target;
       _reverseGeocodeCenter(isPickup: true, targetPoint: target);
     } else if (_step == 3 && state == OrderState.selectingDropoff) {
@@ -264,6 +357,8 @@ class _TitipViewState extends State<TitipView> {
 
       _geocodeSeq++;
       _storeNameFromDb = storeName;
+      _isFreeStoreMode = false;
+      _activeNearbyChip = '';
       orderController.pickupLocation.value = loc;
       orderController.pickupAddress.value = fullAddr;
       orderController.removePickupMarker(); // Hapus marker statis agar pin tengah leluasa digeser
@@ -638,6 +733,10 @@ class _TitipViewState extends State<TitipView> {
               ],
             ),
             const SizedBox(height: 12),
+            if (_lastTitipPreset != null && _itemDescController.text.trim().isEmpty) ...[
+              _buildLastTitipRepeatBanner(_lastTitipPreset!),
+              const SizedBox(height: 12),
+            ],
             // Quick Inspiration Chips
             const Text(
               'Contoh Cepat Belanja:',
@@ -686,14 +785,20 @@ class _TitipViewState extends State<TitipView> {
               controller: _itemPriceController,
               keyboardType: TextInputType.number,
               onChanged: (val) {
-                orderController.titipItemPrice.value = double.tryParse(val.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+                final parsed = double.tryParse(val.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+                orderController.titipItemPrice.value = parsed;
+                if (parsed > 0 && _isPriceUnknown) {
+                  setState(() => _isPriceUnknown = false);
+                }
               },
               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
               decoration: InputDecoration(
-                labelText: 'Estimasi Biaya Belanja / Talangan (Wajib)',
+                labelText: _isPriceUnknown
+                    ? 'Estimasi Harga: Belum Tahu (Info Driver)'
+                    : 'Perkiraan Harga Barang (Opsional / Pilih Cepat)',
                 labelStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF7E22CE)),
-                prefixText: 'Rp ',
-                hintText: 'Contoh: 35000',
+                prefixText: _isPriceUnknown ? null : 'Rp ',
+                hintText: _isPriceUnknown ? 'Driver konfirmasi harga di toko via chat' : 'Contoh: 35000',
                 hintStyle: const TextStyle(fontSize: 11.5, color: Colors.grey),
                 prefixIcon: const Icon(Icons.account_balance_wallet_outlined, size: 20, color: Color(0xFF7E22CE)),
                 isDense: true,
@@ -705,8 +810,22 @@ class _TitipViewState extends State<TitipView> {
                 ),
               ),
             ),
+            const SizedBox(height: 8),
+            // Chip Nominal Cepat & Opsi Belum Tahu Harga
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              child: Row(
+                children: [
+                  _buildPriceQuickChip('Rp 20rb', 20000),
+                  _buildPriceQuickChip('Rp 50rb', 50000),
+                  _buildPriceQuickChip('Rp 100rb', 100000),
+                  _buildUnknownPriceChip(),
+                ],
+              ),
+            ),
             const SizedBox(height: 10),
-            // Informasi Talangan
+            // Informasi Pembayaran Ramah
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
@@ -720,7 +839,7 @@ class _TitipViewState extends State<TitipView> {
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Driver menalangi uang belanja di toko terlebih dahulu. Pembeli mengganti biaya fisik belanja secara TUNAI ke Driver.',
+                      'Driver bayarin dulu di toko (atau info harga di chat). Anda ganti sesuai foto nota/barang secara Tunai atau QRIS saat tiba.',
                       style: TextStyle(color: Color(0xFF581C87), fontSize: 11, fontWeight: FontWeight.w500),
                     ),
                   ),
@@ -747,10 +866,10 @@ class _TitipViewState extends State<TitipView> {
                     );
                     return;
                   }
-                  if (price <= 0) {
+                  if (!_isPriceUnknown && price <= 0) {
                     Get.snackbar(
-                      'Estimasi Biaya Wajib',
-                      'Silakan masukkan estimasi harga barang untuk dana talangan Driver.',
+                      'Perkiraan Harga Belum Dipilih',
+                      'Pilih nominal cepat atau ketuk "Belum Tahu (Info Driver)" agar bisa lanjut.',
                       snackPosition: SnackPosition.TOP,
                       backgroundColor: Colors.orange.shade800,
                       colorText: Colors.white,
@@ -759,7 +878,8 @@ class _TitipViewState extends State<TitipView> {
                   }
 
                   orderController.itemDescription.value = desc;
-                  orderController.titipItemPrice.value = price;
+                  orderController.titipItemPrice.value = _isPriceUnknown ? 0 : price;
+                  _syncNotesWithTitipTags();
                   FocusScope.of(context).unfocus();
 
                   setState(() {
@@ -886,6 +1006,7 @@ class _TitipViewState extends State<TitipView> {
                       if (loc.latitude == 0 && loc.longitude == 0) return;
                       _geocodeSeq++;
                       _storeNameFromDb = '';
+                      _isFreeStoreMode = false;
                       orderController.pickupLocation.value = loc;
                       orderController.pickupAddress.value = result['address'] ?? 'Toko Pilihan';
                       orderController.removePickupMarker();
@@ -893,6 +1014,42 @@ class _TitipViewState extends State<TitipView> {
                     }
                   },
                 ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          // Tahap 2: Shortcut Cari Otomatis Toko Terdekat (Database Maijek + Google Places Nearby)
+          Row(
+            children: [
+              const Text(
+                'Carikan Terdekat 1-Tap:',
+                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppTheme.textMuted),
+              ),
+              if (_isSearchingNearbyStore) ...[
+                const SizedBox(width: 8),
+                const SizedBox(
+                  width: 12,
+                  height: 12,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF7E22CE)),
+                ),
+                const SizedBox(width: 4),
+                const Text('Mencari...', style: TextStyle(fontSize: 11, color: Color(0xFF7E22CE))),
+              ],
+            ],
+          ),
+          const SizedBox(height: 6),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            child: Row(
+              children: [
+                _buildNearbyCategoryChip('💊 Apotek', 'apotek', ['apotek', 'obat']),
+                _buildNearbyCategoryChip('🏪 Minimarket', 'alfamart indomaret minimarket', ['toko', 'minimarket', 'sembako']),
+                _buildNearbyCategoryChip('💧 Galon/Gas', 'depot air galon gas', ['galon', 'gas', 'air']),
+                _buildNearbyCategoryChip('🥬 Pasar', 'pasar tradisional', ['pasar']),
+                _buildNearbyCategoryChip('🍱 Warung', 'warung rumah makan', ['kuliner', 'warung']),
+                _buildNearbyCategoryChip('🛠️ Bangunan', 'toko bangunan', ['bangunan', 'material']),
+                _buildNearbyCategoryChip('📄 Fotokopi', 'fotokopi atk', ['atk', 'fotocopy']),
               ],
             ),
           ),
@@ -925,74 +1082,402 @@ class _TitipViewState extends State<TitipView> {
               ),
             ),
           ),
-          const SizedBox(height: 16),
-          // Tombol Konfirmasi Toko
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: () async {
-                if (orderController.pickupLocation.value.latitude == 0) {
-                  if (_currentMapCenter != null) {
-                    orderController.pickupLocation.value = _currentMapCenter!;
-                    if (orderController.pickupAddress.value.isEmpty) {
-                      orderController.pickupAddress.value = await orderController.getAddressFromLatLng(_currentMapCenter!);
-                    }
-                  } else {
-                    Get.snackbar(
-                      'Peringatan',
-                      'Silakan tentukan titik toko belanja terlebih dahulu.',
-                      snackPosition: SnackPosition.TOP,
-                      backgroundColor: Colors.orange.shade800,
-                      colorText: Colors.white,
-                    );
-                    return;
-                  }
-                }
-
-                orderController.updatePickupMarker();
-                orderController.currentState.value = OrderState.selectingDropoff;
-
-                setState(() {
-                  _step = 3;
-                });
-
-                LatLng targetDropoff = orderController.dropoffLocation.value.latitude != 0
-                    ? orderController.dropoffLocation.value
-                    : (_userCurrentLatLng ?? orderController.pickupLocation.value);
-                if (orderController.dropoffLocation.value.latitude == 0) {
-                  orderController.dropoffLocation.value = targetDropoff;
-                  _reverseGeocodeCenter(isPickup: false, targetPoint: targetDropoff);
-                }
-                _moveCameraProgrammatically(targetDropoff, zoom: 17);
-
-                Get.snackbar(
-                  'Titik Toko Disimpan',
-                  'Sekarang tentukan titik pengantaran (rumah Anda).',
-                  snackPosition: SnackPosition.TOP,
-                  backgroundColor: Colors.teal.shade800,
-                  colorText: Colors.white,
-                  duration: const Duration(seconds: 2),
-                );
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.teal.shade700,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                elevation: 2,
+          const SizedBox(height: 10),
+          // Opsi Untuk Yang Tidak Tahu Lokasinya: Driver Carikan Toko Terdekat
+          InkWell(
+            onTap: () => _activateFreeStoreMode(),
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: _isFreeStoreMode ? const Color(0xFFF3E8FF) : Colors.grey.shade50,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: _isFreeStoreMode ? const Color(0xFF7E22CE) : Colors.grey.shade300,
+                  width: _isFreeStoreMode ? 1.5 : 1.0,
+                ),
               ),
-              child: const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+              child: Row(
                 children: [
-                  Text('Konfirmasi Toko & Lanjut Titik Antar ➔', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, color: Colors.white)),
+                  Icon(
+                    _isFreeStoreMode ? Icons.check_circle_rounded : Icons.explore_outlined,
+                    color: _isFreeStoreMode ? const Color(0xFF7E22CE) : Colors.teal.shade700,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _isFreeStoreMode
+                              ? 'Mode Aktif: Driver Carikan Toko Terdekat'
+                              : 'Tidak Tahu Lokasinya? (Driver Carikan Terdekat)',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: _isFreeStoreMode ? const Color(0xFF581C87) : AppTheme.textMain,
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          'Cocok untuk galon, obat, atau warung sekitar Anda (ongkir tarif dasar).',
+                          style: TextStyle(fontSize: 10.5, color: Colors.grey.shade700),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
           ),
+          if (_isFreeStoreMode) ...[
+            const SizedBox(height: 8),
+            TextField(
+              controller: _freeStoreHintController,
+              onChanged: (_) => _syncNotesWithTitipTags(),
+              style: const TextStyle(fontSize: 12.5),
+              decoration: InputDecoration(
+                labelText: 'Patokan / Nama Toko Jika Tahu (Opsional)',
+                hintText: 'Contoh: Warung dekat jembatan / Apotek alun-alun',
+                hintStyle: const TextStyle(fontSize: 11),
+                isDense: true,
+                prefixIcon: const Icon(Icons.edit_location_alt_outlined, size: 18, color: Color(0xFF7E22CE)),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+            ),
+          ],
+          const SizedBox(height: 14),
+          // Tombol Konfirmasi Toko & Fast Checkout (jika GPS pengantaran sudah siap)
+          Obx(() {
+            final bool hasDropoff = orderController.dropoffLocation.value.latitude != 0 &&
+                orderController.dropoffLocation.value.longitude != 0;
+            return Column(
+              children: [
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () => _confirmStoreAndNext(skipToPrice: hasDropoff),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.teal.shade700,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      elevation: 2,
+                    ),
+                    child: Text(
+                      hasDropoff ? 'Antar ke Lokasi Saya & Cek Ongkir ➔' : 'Konfirmasi Toko & Lanjut Titik Antar ➔',
+                      style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, color: Colors.white),
+                    ),
+                  ),
+                ),
+                if (hasDropoff) ...[
+                  const SizedBox(height: 4),
+                  TextButton(
+                    onPressed: () => _confirmStoreAndNext(skipToPrice: false),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text(
+                      'Atau Ubah Alamat Pengantaran Lain',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.primaryBlue),
+                    ),
+                  ),
+                ],
+              ],
+            );
+          }),
         ],
       ),
     ),
   );
 }
+
+  Widget _buildLastTitipRepeatBanner(Map<String, dynamic> preset) {
+    final desc = (preset['item_description'] ?? '').toString();
+    final double est = double.tryParse((preset['titip_item_price'] ?? 0).toString()) ?? 0.0;
+    final bool isUnknown = preset['is_price_unknown'] == true || est <= 0;
+    final String estLabel = isUnknown
+        ? 'Harga konfirmasi driver'
+        : 'Est. Rp ${est.toInt().toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')}';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(colors: [Color(0xFFFAF5FF), Color(0xFFF3E8FF)]),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFD8B4FE)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.history_rounded, color: Color(0xFF7E22CE), size: 20),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Titip Barang Terakhir?',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF581C87)),
+                ),
+                Text(
+                  '$desc • $estLabel',
+                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppTheme.textMain),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          ElevatedButton(
+            onPressed: () => _applyLastTitipPreset(preset),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF7E22CE),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              minimumSize: const Size(0, 32),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            child: const Text('Pakai', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPriceQuickChip(String label, double amount) {
+    final bool selected = !_isPriceUnknown && orderController.titipItemPrice.value.toInt() == amount.toInt();
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: ChoiceChip(
+        label: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+            color: selected ? Colors.white : const Color(0xFF7E22CE),
+          ),
+        ),
+        selected: selected,
+        selectedColor: const Color(0xFF7E22CE),
+        backgroundColor: const Color(0xFFF3E8FF),
+        side: const BorderSide(color: Color(0xFFE9D5FF)),
+        onSelected: (_) {
+          setState(() {
+            _isPriceUnknown = false;
+            _itemPriceController.text = amount.toInt().toString();
+          });
+          orderController.titipItemPrice.value = amount;
+          _syncNotesWithTitipTags();
+        },
+      ),
+    );
+  }
+
+  Widget _buildUnknownPriceChip() {
+    return ChoiceChip(
+      label: Text(
+        'Belum Tahu (Info Driver)',
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w600,
+          color: _isPriceUnknown ? Colors.white : Colors.orange.shade900,
+        ),
+      ),
+      selected: _isPriceUnknown,
+      selectedColor: Colors.orange.shade700,
+      backgroundColor: Colors.orange.shade50,
+      side: BorderSide(color: Colors.orange.shade300),
+      onSelected: (_) {
+        setState(() {
+          _isPriceUnknown = true;
+          _itemPriceController.clear();
+        });
+        orderController.titipItemPrice.value = 0;
+        _syncNotesWithTitipTags();
+      },
+    );
+  }
+
+  Widget _buildNearbyCategoryChip(String label, String keyword, List<String> dbHints) {
+    final bool isSelected = _activeNearbyChip == label;
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: ActionChip(
+        label: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+            color: isSelected ? Colors.white : Colors.teal.shade900,
+          ),
+        ),
+        backgroundColor: isSelected ? Colors.teal.shade700 : Colors.teal.shade50,
+        side: BorderSide(color: isSelected ? Colors.teal.shade700 : Colors.teal.shade200),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        onPressed: _isSearchingNearbyStore
+            ? null
+            : () => _handleQuickNearbyCategoryTap(label: label, keyword: keyword, dbHints: dbHints),
+      ),
+    );
+  }
+
+  Future<void> _handleQuickNearbyCategoryTap({
+    required String label,
+    required String keyword,
+    required List<String> dbHints,
+  }) async {
+    final LatLng anchor = _userCurrentLatLng ??
+        (orderController.dropoffLocation.value.latitude != 0
+            ? orderController.dropoffLocation.value
+            : (_currentMapCenter ?? const LatLng(-3.421586, 119.342158)));
+
+    setState(() {
+      _isSearchingNearbyStore = true;
+      _activeNearbyChip = label;
+    });
+
+    final result = await orderController.findNearestStoreForCategory(
+      anchor: anchor,
+      keyword: keyword,
+      dbCategoryHints: dbHints,
+    );
+
+    if (!mounted) return;
+    setState(() {
+      _isSearchingNearbyStore = false;
+    });
+
+    if (result != null && result['latLng'] is LatLng) {
+      final LatLng loc = result['latLng'] as LatLng;
+      final String name = (result['name'] ?? 'Toko Terdekat').toString();
+      final String addr = (result['address'] ?? '').toString();
+      final double distKm = (result['distanceKm'] as num?)?.toDouble() ?? 0.0;
+      final String distLabel = distKm < 1.0 ? '${(distKm * 1000).round()} m' : '${distKm.toStringAsFixed(1)} km';
+
+      _geocodeSeq++;
+      setState(() {
+        _isFreeStoreMode = false;
+        _storeNameFromDb = name;
+      });
+      orderController.pickupLocation.value = loc;
+      orderController.pickupAddress.value = addr.isNotEmpty ? '$name — $addr' : name;
+      orderController.removePickupMarker();
+      orderController.currentState.value = OrderState.idle;
+      _moveCameraProgrammatically(loc, zoom: 17);
+      _syncNotesWithTitipTags();
+
+      Get.snackbar(
+        'Ditemukan Terdekat ($distLabel)',
+        '$name dipilih sebagai tempat belanja. Geser pin bila perlu menyesuaikan.',
+        snackPosition: SnackPosition.TOP,
+        backgroundColor: Colors.teal.shade800,
+        colorText: Colors.white,
+        duration: const Duration(seconds: 3),
+        margin: const EdgeInsets.all(12),
+      );
+    } else {
+      final cleanLabel = label.replaceAll(RegExp(r'[^\w\s/]'), '').trim();
+      _activateFreeStoreMode(hintLabel: 'Carikan $cleanLabel terdekat yang buka');
+      Get.snackbar(
+        'Dialihkan ke Pilihan Driver',
+        'Lokasi $cleanLabel belum terdata di peta. Driver akan carikan yang terdekat & buka.',
+        snackPosition: SnackPosition.TOP,
+        backgroundColor: const Color(0xFF7E22CE),
+        colorText: Colors.white,
+        duration: const Duration(seconds: 3),
+        margin: const EdgeInsets.all(12),
+      );
+    }
+  }
+
+  void _activateFreeStoreMode({String? hintLabel}) {
+    final LatLng fallbackAnchor = _userCurrentLatLng ??
+        (orderController.dropoffLocation.value.latitude != 0
+            ? orderController.dropoffLocation.value
+            : (_currentMapCenter ?? const LatLng(-3.421586, 119.342158)));
+
+    setState(() {
+      _isFreeStoreMode = true;
+      _storeNameFromDb = 'Pilihan Driver Terdekat';
+      if (hintLabel != null && hintLabel.trim().isNotEmpty) {
+        _freeStoreHintController.text = hintLabel.trim();
+      } else {
+        _activeNearbyChip = '';
+      }
+    });
+    _geocodeSeq++;
+    orderController.pickupLocation.value = fallbackAnchor;
+    orderController.pickupAddress.value = 'Bebas — Driver Carikan Toko Terdekat';
+    orderController.removePickupMarker();
+    orderController.currentState.value = OrderState.idle;
+    _moveCameraProgrammatically(fallbackAnchor, zoom: 16);
+    _syncNotesWithTitipTags();
+  }
+
+  Future<void> _confirmStoreAndNext({required bool skipToPrice}) async {
+    if (orderController.pickupLocation.value.latitude == 0) {
+      if (_currentMapCenter != null) {
+        orderController.pickupLocation.value = _currentMapCenter!;
+        if (orderController.pickupAddress.value.isEmpty) {
+          orderController.pickupAddress.value = await orderController.getAddressFromLatLng(_currentMapCenter!);
+        }
+      } else {
+        Get.snackbar(
+          'Peringatan',
+          'Silakan tentukan titik toko belanja atau pilih mode Bebas Terdekat.',
+          snackPosition: SnackPosition.TOP,
+          backgroundColor: Colors.orange.shade800,
+          colorText: Colors.white,
+        );
+        return;
+      }
+    }
+
+    _syncNotesWithTitipTags();
+    orderController.updatePickupMarker();
+
+    if (skipToPrice && orderController.dropoffLocation.value.latitude != 0) {
+      if (orderController.dropoffAddress.value.isEmpty) {
+        orderController.dropoffAddress.value = await orderController.getAddressFromLatLng(orderController.dropoffLocation.value);
+      }
+      orderController.updateDropoffMarker();
+      await orderController.calculateRoute();
+      if (!mounted) return;
+      setState(() {
+        _step = 4;
+      });
+      orderController.currentState.value = OrderState.ready;
+      _fitRouteBounds();
+      return;
+    }
+
+    orderController.currentState.value = OrderState.selectingDropoff;
+    setState(() {
+      _step = 3;
+    });
+
+    LatLng targetDropoff = orderController.dropoffLocation.value.latitude != 0
+        ? orderController.dropoffLocation.value
+        : (_userCurrentLatLng ?? orderController.pickupLocation.value);
+    if (orderController.dropoffLocation.value.latitude == 0) {
+      orderController.dropoffLocation.value = targetDropoff;
+      _reverseGeocodeCenter(isPickup: false, targetPoint: targetDropoff);
+    }
+    _moveCameraProgrammatically(targetDropoff, zoom: 17);
+
+    Get.snackbar(
+      'Titik Toko Disimpan',
+      'Sekarang tentukan titik pengantaran (rumah Anda).',
+      snackPosition: SnackPosition.TOP,
+      backgroundColor: Colors.teal.shade800,
+      colorText: Colors.white,
+      duration: const Duration(seconds: 2),
+    );
+  }
 
   Widget _buildStep3WhereToDeliver() {
     return Container(
@@ -1117,7 +1602,7 @@ class _TitipViewState extends State<TitipView> {
             // Input Detail Tempat / Patokan Rumah
             TextField(
               controller: _placeDetailController,
-              onChanged: (val) => orderController.notes.value = val,
+              onChanged: (_) => _syncNotesWithTitipTags(),
               maxLines: 2,
               style: const TextStyle(fontSize: 13),
               decoration: InputDecoration(
@@ -1139,7 +1624,7 @@ class _TitipViewState extends State<TitipView> {
               controller: _placeDetailController,
               accentColor: Colors.red.shade700,
               autoFillIfEmpty: !_hasReorderData,
-              onApplyNote: (val) => orderController.notes.value = val,
+              onApplyNote: (_) => _syncNotesWithTitipTags(),
             ),
             const SizedBox(height: 16),
             // Tombol Konfirmasi & Cek Ongkir
@@ -1166,7 +1651,7 @@ class _TitipViewState extends State<TitipView> {
                     }
                   }
 
-                  orderController.notes.value = _placeDetailController.text.trim();
+                  _syncNotesWithTitipTags();
                   orderController.updateDropoffMarker();
 
                   await orderController.calculateRoute();
@@ -1371,13 +1856,22 @@ class _TitipViewState extends State<TitipView> {
                     const Text('Estimasi Talangan: ', style: TextStyle(fontSize: 11, color: AppTheme.textMuted)),
                     Obx(() {
                       int price = orderController.titipItemPrice.value.toInt();
+                      if (price <= 0) {
+                        return const Text(
+                          'Konfirmasi Driver di Toko',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF7E22CE)),
+                        );
+                      }
                       String formattedPrice = 'Rp ${price.toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')}';
                       return Text(
                         formattedPrice,
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.teal.shade900),
                       );
                     }),
-                    const Text(' (Bayar Tunai)', style: TextStyle(fontSize: 10, color: AppTheme.textMuted)),
+                    Obx(() => Text(
+                      orderController.titipItemPrice.value > 0 ? ' (Tunai / QRIS Driver)' : '',
+                      style: const TextStyle(fontSize: 10, color: AppTheme.textMuted),
+                    )),
                   ],
                 ),
                 if (orderController.notes.value.isNotEmpty) ...[
@@ -1742,6 +2236,7 @@ class _TitipViewState extends State<TitipView> {
                   );
                   return;
                 }
+                _syncNotesWithTitipTags();
                 orderController.createOrder();
               },
               style: ElevatedButton.styleFrom(

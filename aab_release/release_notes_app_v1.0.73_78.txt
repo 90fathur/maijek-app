@@ -1,0 +1,16 @@
+============================================================
+CATATAN RILIS GOOGLE PLAY CONSOLE - MAIJEK APP (PELANGGAN)
+============================================================
+Versi Aplikasi : v1.0.73
+Kode Rilis     : 78 (Versi Terbaru)
+File Bundle    : maijek_app_v1.0.73_78.aab
+Tanggal Rilis  : 10 Desember 2026
+
+------------------------------------------------------------
+--- TEKS SINGKAT UNTUK GOOGLE PLAY CONSOLE (What's New / Ada yang baru) ---
+Pembaruan v1.0.73:
+• Pembaruan besar Mai-Titip yang jauh lebih simpel: pilihan cepat nominal talangan & opsi "Belum Tahu (Info Driver)".
+• Carikan Terdekat 1-Tap (Apotek, Minimarket, Galon/Gas, Pasar, Warung, Bangunan, Fotokopi) otomatis mencari toko terdekat di peta.
+• Mode "Tidak Tahu Lokasinya / Bebas Pilihan Driver Terdekat" bila belum tahu titik toko.
+• Fast Checkout langsung ke cek ongkir dari lokasi Anda & shortcut 1-Tap "Titip Barang Terakhir?".
+============================================================

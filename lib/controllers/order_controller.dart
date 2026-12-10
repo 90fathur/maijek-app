@@ -7,6 +7,7 @@ import '../core/api_client.dart';
 import '../core/order_sound_service.dart';
 import '../core/saved_places_helper.dart';
 import '../core/payment_pref_helper.dart';
+import '../core/last_titip_helper.dart';
 import '../widgets/long_distance_warning_dialog.dart';
 import 'auth_controller.dart';
 import 'home_controller.dart';
@@ -723,6 +724,108 @@ class OrderController extends GetxController {
 
   Future<String> getAddressFromLatLng(LatLng loc) => _getAddressFromLatLng(loc);
 
+  /// Mencari toko/tempat terdekat secara otomatis dari database tempat populer Maijek
+  /// lalu Google Places Nearby Search sebagai cadangan (radius maksimal 8 KM).
+  Future<Map<String, dynamic>?> findNearestStoreForCategory({
+    required LatLng anchor,
+    required String keyword,
+    List<String> dbCategoryHints = const [],
+  }) async {
+    Map<String, dynamic>? bestDb;
+    double bestDbDistKm = 9999.0;
+
+    // 1. Cek database tempat populer Maijek (/user/titip/places)
+    try {
+      final res = await ApiClient.get('/user/titip/places').timeout(const Duration(seconds: 5));
+      if (res.statusCode == 200) {
+        final decoded = jsonDecode(res.body);
+        if (decoded['status'] == 200 && decoded['data'] is List) {
+          final lowerKw = keyword.toLowerCase();
+          final lowerHints = dbCategoryHints.map((e) => e.toLowerCase()).toList();
+          for (final raw in (decoded['data'] as List)) {
+            if (raw is! Map) continue;
+            final double lat = double.tryParse((raw['latitude'] ?? 0).toString()) ?? 0.0;
+            final double lng = double.tryParse((raw['longitude'] ?? 0).toString()) ?? 0.0;
+            if (lat == 0.0 || lng == 0.0) continue;
+
+            final name = (raw['name'] ?? '').toString();
+            final cat = (raw['category'] ?? '').toString();
+            final desc = (raw['description'] ?? '').toString();
+            final haystack = '$name $cat $desc'.toLowerCase();
+
+            bool matches = haystack.contains(lowerKw);
+            if (!matches && lowerHints.isNotEmpty) {
+              matches = lowerHints.any((h) => h.isNotEmpty && haystack.contains(h));
+            }
+            if (!matches) continue;
+
+            final double distKm = _calcDist(anchor.latitude, anchor.longitude, lat, lng);
+            if (distKm <= 8.0 && distKm < bestDbDistKm) {
+              bestDbDistKm = distKm;
+              bestDb = {
+                'source': 'db',
+                'name': name.isEmpty ? 'Toko Terdekat' : name,
+                'address': (raw['address'] ?? '').toString(),
+                'latLng': LatLng(lat, lng),
+                'distanceKm': distKm,
+              };
+            }
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('DB nearest titip place check skipped: $e');
+    }
+
+    // Jika sudah ketemu yang sangat dekat (<= 2.5 km) di database terkurasi, langsung pakai
+    if (bestDb != null && bestDbDistKm <= 2.5) {
+      return bestDb;
+    }
+
+    // 2. Cadangan: Google Places Nearby Search (rankby=distance)
+    Map<String, dynamic>? bestGoogle;
+    double bestGoogleDistKm = 9999.0;
+    try {
+      final uri = Uri.parse(
+        'https://maps.googleapis.com/maps/api/place/nearbysearch/json'
+        '?location=${anchor.latitude},${anchor.longitude}'
+        '&rankby=distance'
+        '&keyword=${Uri.encodeComponent(keyword)}'
+        '&key=$googleApiKey',
+      );
+      final resp = await http.get(uri).timeout(const Duration(seconds: 6));
+      if (resp.statusCode == 200) {
+        final data = jsonDecode(resp.body);
+        if (data['status'] == 'OK' && data['results'] is List && (data['results'] as List).isNotEmpty) {
+          final first = data['results'][0];
+          final loc = first['geometry']?['location'];
+          final double? gLat = (loc?['lat'] as num?)?.toDouble();
+          final double? gLng = (loc?['lng'] as num?)?.toDouble();
+          if (gLat != null && gLng != null) {
+            final double distKm = _calcDist(anchor.latitude, anchor.longitude, gLat, gLng);
+            if (distKm <= 8.0) {
+              bestGoogleDistKm = distKm;
+              bestGoogle = {
+                'source': 'google',
+                'name': (first['name'] ?? 'Toko Terdekat').toString(),
+                'address': (first['vicinity'] ?? first['formatted_address'] ?? '').toString(),
+                'latLng': LatLng(gLat, gLng),
+                'distanceKm': distKm,
+              };
+            }
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('Google Nearby Search skipped: $e');
+    }
+
+    if (bestDb != null && (bestGoogle == null || bestDbDistKm <= bestGoogleDistKm)) {
+      return bestDb;
+    }
+    return bestGoogle ?? bestDb;
+  }
+
   void updatePickupMarker() {
     if (pickupLocation.value.latitude != 0) {
       _updateMarker('pickup', pickupLocation.value, 'Toko Belanja', BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueCyan));
@@ -1063,6 +1166,15 @@ class OrderController extends GetxController {
         }
         await SavedPlacesHelper.recordRecentDestination(dropoffLocation.value, dropoffAddress.value);
         await PaymentPrefHelper.save(paymentMethod.value);
+        if (selectedVehicle.value.contains('titip') && !selectedVehicle.value.contains('tani')) {
+          await LastTitipHelper.saveFromOrder(
+            itemDescription: itemDescription.value,
+            itemPrice: titipItemPrice.value,
+            pickupAddress: pickupAddress.value,
+            pickupLocation: pickupLocation.value,
+            notes: notes.value,
+          );
+        }
         // Sinkronkan daftar pesanan aktif di HomeController
         if (Get.isRegistered<HomeController>()) {
           Get.find<HomeController>().checkActiveOrder();
