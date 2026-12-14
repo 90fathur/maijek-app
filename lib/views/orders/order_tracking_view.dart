@@ -558,6 +558,7 @@ class _OrderTrackingViewState extends State<OrderTrackingView> with SingleTicker
     final isCar = rawService.contains('car') || rawService.contains('mobil');
     final isSend = rawService.contains('send');
     final isTitip = rawService.contains('titip');
+    final isAkhwat = trackingController.isAkhwatOrder.value;
 
     String searchingTitle = 'Mencari Driver MaiRide...';
     String searchingSubtitle = 'Mohon tunggu, kami sedang mencarikan\ndriver motor terbaik di sekitar Anda.';
@@ -571,12 +572,36 @@ class _OrderTrackingViewState extends State<OrderTrackingView> with SingleTicker
       searchingTitle = 'Mencari Driver MaiTitip...';
       searchingSubtitle = 'Mohon tunggu, kami sedang mencarikan\ndriver jastip terbaik untuk belanjaan Anda.';
     }
+    if (isAkhwat && !isSend && !isTitip) {
+      searchingTitle = isCar ? 'Mencari Driver Akhwat MaiCar...' : 'Mencari Driver Akhwat MaiRide...';
+      searchingSubtitle = 'Mohon tunggu, sistem sedang mencarikan\ndriver perempuan khusus untuk Anda.';
+    }
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (isAkhwat && !isSend && !isTitip) ...[
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFDF2F8),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: const Color(0xFFF9A8D4)),
+            ),
+            child: const Text(
+              '🧕 Khusus Driver Perempuan (Akhwat)',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF9D174D),
+              ),
+            ),
+          ),
+        ],
         Text(
           searchingTitle,
+          textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppTheme.textMain),
         ),
         const SizedBox(height: 8),

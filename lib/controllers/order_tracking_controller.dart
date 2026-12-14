@@ -50,6 +50,7 @@ class OrderTrackingController extends GetxController with GetSingleTickerProvide
   var etaSubtitle = ''.obs;
   var orderDistance = 0.0.obs;
   var serviceType = ''.obs;
+  var isAkhwatOrder = false.obs;
   var pickupAddress = ''.obs;
   var dropoffAddress = ''.obs;
   var orderPrice = 0.0.obs;
@@ -205,6 +206,7 @@ class OrderTrackingController extends GetxController with GetSingleTickerProvide
         if (order['qris_payload'] != null) qrisPayload.value = order['qris_payload'].toString();
         if (order['qris_image_base64'] != null) qrisImageBase64.value = order['qris_image_base64'].toString();
         serviceType.value = order['service_type'] ?? '';
+        isAkhwatOrder.value = (order['driver_gender_pref']?.toString().toLowerCase() == 'female');
         pickupAddress.value = order['pickup_address'] ?? '';
         dropoffAddress.value = order['dropoff_address'] ?? '';
         orderPrice.value = double.tryParse(order['price']?.toString() ?? '0') ?? 0;

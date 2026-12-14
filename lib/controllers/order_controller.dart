@@ -51,6 +51,18 @@ class OrderController extends GetxController {
   var stopFeeMobil = 3000.obs;
   var stops = <Map<String, dynamic>>[].obs;
 
+  // Fitur Khusus Driver Perempuan (Akhwat) - Dinamis dari Admin Settings
+  var akhwatFeatureEnabled = false.obs;
+  var preferFemaleDriver = false.obs;
+  var akhwatAvailableCount = 0.obs;
+  var isCheckingAkhwat = false.obs;
+  var hasCheckedAkhwat = false.obs;
+
+  bool get isSelectedRideOrCar {
+    final st = selectedVehicle.value.toLowerCase();
+    return st == 'motor' || st == 'car' || st == 'mobil' || st == 'mai_ride' || st == 'mai_car';
+  }
+
   bool _isCarService(String type) {
     final t = type.toLowerCase();
     return t == 'car' || t == 'mobil' || t == 'car_premium' || t == 'mai_car' || t.contains('mobil');
@@ -471,9 +483,63 @@ class OrderController extends GetxController {
         nearbyDrivers.value = body['data'] ?? [];
         hasFetchedNearbyDrivers.value = true;
         _updateDriverMarkers();
+        if (akhwatFeatureEnabled.value && isSelectedRideOrCar) {
+          checkAkhwatDriverAvailability();
+        }
       }
     } catch(e) {
       debugPrint("Gagal load nearby drivers: $e");
+    }
+  }
+
+  void setPreferFemaleDriver(bool enabled) {
+    if (!akhwatFeatureEnabled.value) {
+      preferFemaleDriver.value = false;
+      return;
+    }
+    preferFemaleDriver.value = enabled;
+    if (enabled) {
+      checkAkhwatDriverAvailability();
+    }
+  }
+
+  Future<void> checkAkhwatDriverAvailability() async {
+    if (!akhwatFeatureEnabled.value) {
+      akhwatAvailableCount.value = 0;
+      hasCheckedAkhwat.value = false;
+      return;
+    }
+    final double lat = pickupLocation.value.latitude != 0
+        ? pickupLocation.value.latitude
+        : dropoffLocation.value.latitude;
+    final double lng = pickupLocation.value.longitude != 0
+        ? pickupLocation.value.longitude
+        : dropoffLocation.value.longitude;
+    if (lat == 0 || lng == 0) return;
+
+    isCheckingAkhwat.value = true;
+    try {
+      final vTypeParam = isSelectedVehicleCar ? 'mobil' : 'motor';
+      final res = await ApiClient.get('/user/drivers/akhwat-available?lat=$lat&lng=$lng&vehicle_type=$vTypeParam');
+      if (res.statusCode == 200) {
+        final body = jsonDecode(res.body);
+        final data = body['data'];
+        if (data is Map) {
+          final enabled = data['enabled'] == true || data['enabled']?.toString() == '1';
+          akhwatFeatureEnabled.value = enabled;
+          if (!enabled) {
+            preferFemaleDriver.value = false;
+            akhwatAvailableCount.value = 0;
+          } else {
+            akhwatAvailableCount.value = int.tryParse((data['available_count'] ?? 0).toString()) ?? 0;
+          }
+          hasCheckedAkhwat.value = true;
+        }
+      }
+    } catch (e) {
+      debugPrint("Gagal cek driver Akhwat: $e");
+    } finally {
+      isCheckingAkhwat.value = false;
     }
   }
 
@@ -639,6 +705,16 @@ class OrderController extends GetxController {
           }
           if (body['data']['multi_stop_fee_mobil'] != null) {
             stopFeeMobil.value = int.tryParse(body['data']['multi_stop_fee_mobil'].toString()) ?? 3000;
+          }
+          if (body['data']['akhwat_feature_enabled'] != null) {
+            akhwatFeatureEnabled.value =
+                body['data']['akhwat_feature_enabled'].toString() == '1' ||
+                body['data']['akhwat_feature_enabled'] == true;
+            if (!akhwatFeatureEnabled.value) {
+              preferFemaleDriver.value = false;
+              akhwatAvailableCount.value = 0;
+              hasCheckedAkhwat.value = false;
+            }
           }
 
           if (paymentMethod.value == 'qris' && !isQrisAvailableForService(selectedVehicle.value)) {
@@ -1120,6 +1196,23 @@ class OrderController extends GetxController {
       }
     }
 
+    if (akhwatFeatureEnabled.value && isSelectedRideOrCar && preferFemaleDriver.value) {
+      if (!hasCheckedAkhwat.value) {
+        await checkAkhwatDriverAvailability();
+      }
+      if (hasCheckedAkhwat.value && akhwatAvailableCount.value <= 0) {
+        Get.snackbar(
+          'Driver Akhwat Tidak Tersedia 🧕',
+          'Belum ada driver perempuan yang online di sekitar Anda. Matikan opsi Khusus Akhwat atau coba lagi nanti.',
+          backgroundColor: Colors.orange.shade800,
+          colorText: Colors.white,
+          snackPosition: SnackPosition.BOTTOM,
+          margin: const EdgeInsets.all(16),
+        );
+        return;
+      }
+    }
+
     if (!skipDistanceWarning && distanceKm.value > 25.0) {
       final confirmed = await confirmLongDistanceOrder(
         distanceKm: distanceKm.value,
@@ -1141,6 +1234,7 @@ class OrderController extends GetxController {
         'dropoff_lat': dropoffLocation.value.latitude,
         'dropoff_lng': dropoffLocation.value.longitude,
         'service_type': selectedVehicle.value,
+        'driver_gender_pref': (akhwatFeatureEnabled.value && isSelectedRideOrCar && preferFemaleDriver.value) ? 'female' : 'any',
         'notes': notes.value,
         'distance': distanceKm.value,
         'price': price.value,
@@ -1260,6 +1354,8 @@ class OrderController extends GetxController {
     if (st == 'mai_ride') st = 'motor';
     if (st.isEmpty) st = defaultVehicle;
     selectedVehicle.value = st;
+    final pref = (order['driver_gender_pref'] ?? 'any').toString().trim().toLowerCase();
+    preferFemaleDriver.value = akhwatFeatureEnabled.value && isSelectedRideOrCar && pref == 'female';
 
     notes.value = (order['notes'] ?? '').toString();
     recipientName.value = (order['recipient_name'] ?? '').toString();
@@ -1324,6 +1420,9 @@ class OrderController extends GetxController {
     discount.value = 0;
     stops.clear();
     hasFetchedNearbyDrivers.value = false;
+    preferFemaleDriver.value = false;
+    akhwatAvailableCount.value = 0;
+    hasCheckedAkhwat.value = false;
   }
 
   List<LatLng> _decodePolyline(String polyline) {

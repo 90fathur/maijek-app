@@ -585,8 +585,143 @@ class _RideViewState extends State<RideView> {
               ),
             ),
           ),
-          
-          const SizedBox(height: 16),
+
+          // Fitur Khusus Driver Perempuan (Akhwat) - Tampil jika diaktifkan di Admin Settings
+          Obx(() {
+            if (!orderController.akhwatFeatureEnabled.value) {
+              return const SizedBox.shrink();
+            }
+            final bool isActive = orderController.preferFemaleDriver.value;
+            final bool isChecking = orderController.isCheckingAkhwat.value;
+            final bool hasChecked = orderController.hasCheckedAkhwat.value;
+            final int count = orderController.akhwatAvailableCount.value;
+            final String vLabel = orderController.isSelectedVehicleCar ? 'Mai-Car' : 'Mai-Ride';
+
+            return Container(
+              margin: const EdgeInsets.only(top: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: isActive ? const Color(0xFFFDF2F8) : Colors.grey.shade50,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: isActive ? const Color(0xFFDB2777) : Colors.grey.shade300,
+                  width: isActive ? 1.5 : 1,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: isActive ? const Color(0xFFFCE7F3) : Colors.grey.shade200,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '🧕',
+                          style: const TextStyle(fontSize: 16),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Khusus Driver Perempuan (Akhwat)',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.bold,
+                                color: isActive ? const Color(0xFF9D174D) : Colors.black87,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Untuk penumpang perempuan / anak. Tarif sama dengan reguler.',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                color: isActive ? const Color(0xFF831843) : Colors.grey.shade600,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                      Switch.adaptive(
+                        value: isActive,
+                        activeThumbColor: const Color(0xFFDB2777),
+                        onChanged: (val) => orderController.setPreferFemaleDriver(val),
+                      ),
+                    ],
+                  ),
+                  if (isActive) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: isChecking
+                            ? Colors.blue.shade50
+                            : (count > 0 ? Colors.green.shade50 : Colors.orange.shade50),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: isChecking
+                              ? Colors.blue.shade200
+                              : (count > 0 ? Colors.green.shade200 : Colors.orange.shade300),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          if (isChecking) ...[
+                            SizedBox(
+                              width: 13,
+                              height: 13,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.blue.shade700,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Memeriksa driver Akhwat $vLabel di sekitar Anda...',
+                                style: TextStyle(fontSize: 11, color: Colors.blue.shade900, fontWeight: FontWeight.w500),
+                              ),
+                            ),
+                          ] else if (count > 0) ...[
+                            Icon(Icons.check_circle, size: 15, color: Colors.green.shade700),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                'Tersedia $count Driver Akhwat ($vLabel) online di sekitar Anda',
+                                style: TextStyle(fontSize: 11, color: Colors.green.shade900, fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          ] else if (hasChecked) ...[
+                            Icon(Icons.info_outline, size: 15, color: Colors.orange.shade800),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                'Belum ada Driver Akhwat ($vLabel) yang online saat ini. Anda bisa matikan opsi ini untuk driver reguler.',
+                                style: TextStyle(fontSize: 11, color: Colors.orange.shade900, fontWeight: FontWeight.w500),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            );
+          }),
+
+          const SizedBox(height: 14),
           // Notes Field
           TextField(
             controller: _notesController,
@@ -932,14 +1067,22 @@ class _RideViewState extends State<RideView> {
                 orderController.createOrder();
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.primaryBlue,
+                backgroundColor: (orderController.akhwatFeatureEnabled.value && orderController.preferFemaleDriver.value)
+                    ? const Color(0xFFDB2777)
+                    : AppTheme.primaryBlue,
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
               child: orderController.isLoading.value 
                 ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
                 : Text(
-                    orderController.selectedVehicle.value == 'car' ? 'Pesan MaiCar Sekarang' : 'Pesan MaiRide Sekarang',
+                    orderController.selectedVehicle.value == 'car'
+                        ? (orderController.akhwatFeatureEnabled.value && orderController.preferFemaleDriver.value
+                            ? 'Pesan MaiCar (Khusus Akhwat)'
+                            : 'Pesan MaiCar Sekarang')
+                        : (orderController.akhwatFeatureEnabled.value && orderController.preferFemaleDriver.value
+                            ? 'Pesan MaiRide (Khusus Akhwat)'
+                            : 'Pesan MaiRide Sekarang'),
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
                   ),
             ),
