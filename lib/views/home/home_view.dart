@@ -50,6 +50,7 @@ class HomeView extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        _buildJastipKulinerSection(),
                         _buildAccountCards(),
                         const SizedBox(height: 18),
                         _buildServiceGrid(),
@@ -67,7 +68,6 @@ class HomeView extends StatelessWidget {
                         _buildFlashSaleSection(),
                         const SizedBox(height: 24),
                         _buildBestSellerFoodSection(),
-                        _buildJastipKulinerSection(),
                         _buildBestSellerMartSection(),
                         const SizedBox(height: 24),
                         _buildNearbyFood(),
@@ -2058,50 +2058,46 @@ class HomeView extends StatelessWidget {
           .toStringAsFixed(homeController.jastipKulinerRadiusKm.value % 1 == 0 ? 0 : 1);
 
       return Padding(
-        padding: const EdgeInsets.only(top: 18),
+        padding: const EdgeInsets.only(bottom: 18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFEDD5),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(Icons.restaurant_menu_rounded, size: 16, color: Color(0xFFEA580C)),
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFEDD5),
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Jastip Kuliner • Pesan Instant',
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppTheme.textMain),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        Text(
-                          'Radius ≤ $radiusText KM • Dibelikan langsung oleh driver (COD)',
-                          style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
+                  child: const Icon(Icons.restaurant_menu_rounded, size: 16, color: Color(0xFFEA580C)),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Jastip Kuliner • Pesan Instant',
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppTheme.textMain),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Text(
+                        'Radius ≤ $radiusText KM • Dibelikan langsung oleh driver (COD)',
+                        style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
             const SizedBox(height: 12),
             SizedBox(
-              height: 196,
+              height: 204,
               child: ListView.separated(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
                 scrollDirection: Axis.horizontal,
                 itemCount: places.length,
                 separatorBuilder: (context, index) => const SizedBox(width: 12),
