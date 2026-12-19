@@ -20,6 +20,11 @@ class HomeController extends GetxController {
   var newMerchants = [].obs;
   var latestMenus = [].obs;
   var recommendedNearbyMenus = [].obs;
+  var jastipKulinerPlaces = <Map<String, dynamic>>[].obs;
+  var jastipKulinerRadiusKm = 4.0.obs;
+  var jastipKulinerEnabled = false.obs;
+  var lastUserLat = 0.0.obs;
+  var lastUserLng = 0.0.obs;
   var schoolFeatureStatus = 'disabled'.obs;
   var isLoading = false.obs;
 
@@ -176,6 +181,8 @@ class HomeController extends GetxController {
       }
 
       // 7. Ambil Menu Rekomendasi Terdekat dari GPS Pelanggan
+      double? gpsLat;
+      double? gpsLng;
       try {
         String query = '';
         try {
@@ -184,7 +191,11 @@ class HomeController extends GetxController {
             desiredAccuracy: LocationAccuracy.medium,
             timeLimit: const Duration(seconds: 4),
           );
-          query = '?lat=${position.latitude}&lng=${position.longitude}&limit=12';
+          gpsLat = position.latitude;
+          gpsLng = position.longitude;
+          lastUserLat.value = gpsLat;
+          lastUserLng.value = gpsLng;
+          query = '?lat=$gpsLat&lng=$gpsLng&limit=12';
         } catch (_) {}
 
         final recRes = await ApiClient.get('/user/home/recommended-nearby$query');
@@ -195,6 +206,36 @@ class HomeController extends GetxController {
         }
       } catch (e) {
         recommendedNearbyMenus.clear();
+      }
+
+      // 7b. Ambil Warung Jastip Kuliner (Pesan Makan/Minum Instant) dalam radius kunci Admin
+      try {
+        String jkQuery = '?kuliner_only=1';
+        if (gpsLat != null && gpsLng != null && gpsLat != 0 && gpsLng != 0) {
+          jkQuery = '?kuliner_only=1&lat=$gpsLat&lng=$gpsLng';
+        }
+        final jkRes = await ApiClient.get('/user/titip/places$jkQuery');
+        if (jkRes.statusCode == 200) {
+          final jkBody = json.decode(jkRes.body);
+          if (jkBody['meta'] is Map) {
+            jastipKulinerEnabled.value = jkBody['meta']['enabled'] == true;
+            jastipKulinerRadiusKm.value = double.tryParse((jkBody['meta']['radius_km'] ?? 4.0).toString()) ?? 4.0;
+          }
+          final rawList = jkBody['data'];
+          if (rawList is List) {
+            jastipKulinerPlaces.value = rawList
+                .whereType<Map>()
+                .where((e) => e['is_jastip_kuliner'] == true)
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList();
+          } else {
+            jastipKulinerPlaces.clear();
+          }
+        } else {
+          jastipKulinerPlaces.clear();
+        }
+      } catch (_) {
+        jastipKulinerPlaces.clear();
       }
 
       // 8. Cek Status Layanan Mai School (Antar Jemput Anak)

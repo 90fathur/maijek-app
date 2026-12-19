@@ -75,12 +75,23 @@ class _TitipViewState extends State<TitipView> {
     final Map<String, dynamic>? reorder = (args is Map && args['reorder'] is Map)
         ? Map<String, dynamic>.from(args['reorder'])
         : null;
+    final Map<String, dynamic>? jastipKuliner = (args is Map && args['jastip_kuliner'] is Map)
+        ? Map<String, dynamic>.from(args['jastip_kuliner'])
+        : null;
 
     if (reorder != null) {
       _hasReorderData = true;
       orderController.fetchSettings();
       authController.fetchProfile();
       _initReorderTitip(reorder);
+    } else if (jastipKuliner != null) {
+      orderController.reset();
+      orderController.currentState.value = OrderState.idle;
+      orderController.selectedVehicle.value = 'mai_titip_motor';
+      orderController.paymentMethod.value = 'cash';
+      orderController.fetchSettings();
+      authController.fetchProfile();
+      _applyJastipKulinerPreset(jastipKuliner);
     } else {
       // Reset state & pastikan kendaraan jastip motor
       orderController.reset();
@@ -155,6 +166,59 @@ class _TitipViewState extends State<TitipView> {
       duration: const Duration(seconds: 2),
       margin: const EdgeInsets.all(12),
     );
+  }
+
+  void _applyJastipKulinerPreset(Map<String, dynamic> jk) {
+    final String desc = (jk['item_description'] ?? '').toString().trim();
+    final double itemPrice = double.tryParse((jk['titip_item_price'] ?? 0).toString()) ?? 0.0;
+    final bool hasUnknownPrice = jk['has_unknown_price'] == true || itemPrice <= 0;
+    final String placeName = (jk['place_name'] ?? 'Warung Jastip Kuliner').toString();
+    final String pAddr = (jk['pickup_address'] ?? placeName).toString();
+    final double pLat = double.tryParse((jk['pickup_lat'] ?? 0).toString()) ?? 0.0;
+    final double pLng = double.tryParse((jk['pickup_lng'] ?? 0).toString()) ?? 0.0;
+    final String notesText = (jk['notes'] ?? '').toString();
+    final String openWarning = (jk['open_warning'] ?? '').toString().trim();
+
+    _itemDescController.text = desc;
+    _isPriceUnknown = hasUnknownPrice;
+    if (hasUnknownPrice && itemPrice <= 0) {
+      _itemPriceController.clear();
+    } else {
+      _itemPriceController.text = itemPrice.toInt().toString();
+    }
+    _placeDetailController.text = notesText;
+    _storeNameFromDb = placeName;
+    _isFreeStoreMode = false;
+
+    orderController.itemDescription.value = desc;
+    orderController.titipItemPrice.value = hasUnknownPrice && itemPrice <= 0 ? 0.0 : itemPrice;
+    orderController.notes.value = notesText;
+    orderController.paymentMethod.value = 'cash';
+
+    if (pLat != 0.0 && pLng != 0.0) {
+      orderController.pickupLocation.value = LatLng(pLat, pLng);
+      orderController.pickupAddress.value = pAddr;
+      orderController.updatePickupMarker();
+    }
+
+    // Lompat langsung ke pemilihan titik antar (titik warung sudah terisi & tetap bisa diubah manual)
+    _step = 3;
+    orderController.currentState.value = OrderState.selectingDropoff;
+
+    if (openWarning.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Get.snackbar(
+          'Perhatian Jam Buka Warung',
+          openWarning,
+          snackPosition: SnackPosition.TOP,
+          backgroundColor: Colors.orange.shade800,
+          colorText: Colors.white,
+          duration: const Duration(seconds: 4),
+          margin: const EdgeInsets.all(12),
+        );
+      });
+    }
   }
 
   Future<void> _initReorderTitip(Map<String, dynamic> reorder) async {

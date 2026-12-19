@@ -16,6 +16,7 @@ import '../mart/mart_shop_detail_view.dart';
 import '../../core/utils.dart';
 import '../../controllers/mart_controller.dart';
 import '../../controllers/order_controller.dart';
+import '../titip/jastip_kuliner_view.dart';
 
 class HomeView extends StatelessWidget {
   HomeView({super.key});
@@ -66,6 +67,7 @@ class HomeView extends StatelessWidget {
                         _buildFlashSaleSection(),
                         const SizedBox(height: 24),
                         _buildBestSellerFoodSection(),
+                        _buildJastipKulinerSection(),
                         _buildBestSellerMartSection(),
                         const SizedBox(height: 24),
                         _buildNearbyFood(),
@@ -2044,6 +2046,201 @@ class HomeView extends StatelessWidget {
         ),
       );
     });
+  }
+
+  // 3b-2. Jastip Kuliner (Pesan Makan/Minum Instant — Dibelikan Langsung oleh Driver)
+  Widget _buildJastipKulinerSection() {
+    return Obx(() {
+      final places = homeController.jastipKulinerPlaces;
+      if (places.isEmpty) return const SizedBox.shrink();
+
+      final radiusText = homeController.jastipKulinerRadiusKm.value
+          .toStringAsFixed(homeController.jastipKulinerRadiusKm.value % 1 == 0 ? 0 : 1);
+
+      return Padding(
+        padding: const EdgeInsets.only(top: 18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFEDD5),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(Icons.restaurant_menu_rounded, size: 16, color: Color(0xFFEA580C)),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Jastip Kuliner • Pesan Instant',
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppTheme.textMain),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          'Radius ≤ $radiusText KM • Dibelikan langsung oleh driver (COD)',
+                          style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 196,
+              child: ListView.separated(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                scrollDirection: Axis.horizontal,
+                itemCount: places.length,
+                separatorBuilder: (context, index) => const SizedBox(width: 12),
+                itemBuilder: (ctx, idx) {
+                  final p = places[idx];
+                  final int placeId = int.tryParse((p['id'] ?? 0).toString()) ?? 0;
+                  final String name = (p['name'] ?? 'Warung').toString();
+                  final String photoUrl = (p['photo_url'] ?? '').toString();
+                  final int menuCount = int.tryParse((p['menu_count'] ?? 0).toString()) ?? 0;
+                  final bool isLikelyOpen = p['is_likely_open'] != false;
+                  final double? distKm = p['distance_km'] != null
+                      ? double.tryParse(p['distance_km'].toString())
+                      : null;
+
+                  return InkWell(
+                    onTap: () {
+                      Get.to(() => JastipKulinerDetailView(
+                            placeId: placeId,
+                            initialPlace: p,
+                            userLat: homeController.lastUserLat.value,
+                            userLng: homeController.lastUserLng.value,
+                          ));
+                    },
+                    borderRadius: BorderRadius.circular(14),
+                    child: Container(
+                      width: 162,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: Colors.grey.shade200),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.04),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Stack(
+                            children: [
+                              ClipRRect(
+                                borderRadius: const BorderRadius.vertical(top: Radius.circular(13)),
+                                child: photoUrl.isNotEmpty
+                                    ? Image.network(
+                                        photoUrl,
+                                        width: 162,
+                                        height: 98,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (context, error, stackTrace) => _buildJastipCardPlaceholder(),
+                                      )
+                                    : _buildJastipCardPlaceholder(),
+                              ),
+                              if (distKm != null && distKm < 900)
+                                Positioned(
+                                  top: 8,
+                                  left: 8,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(alpha: 0.65),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      '${distKm.toStringAsFixed(1)} KM',
+                                      style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.all(9),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    name,
+                                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppTheme.textMain),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          menuCount > 0 ? '$menuCount Menu' : 'Order manual',
+                                          style: TextStyle(fontSize: 10.5, color: Colors.grey.shade600, fontWeight: FontWeight.w600),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: isLikelyOpen ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7),
+                                          borderRadius: BorderRadius.circular(5),
+                                        ),
+                                        child: Text(
+                                          isLikelyOpen ? 'Buka' : 'Cek',
+                                          style: TextStyle(
+                                            fontSize: 9.5,
+                                            fontWeight: FontWeight.bold,
+                                            color: isLikelyOpen ? const Color(0xFF166534) : const Color(0xFF92400E),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+
+  Widget _buildJastipCardPlaceholder() {
+    return Container(
+      width: 162,
+      height: 98,
+      color: const Color(0xFFFFEDD5),
+      child: const Center(
+        child: Icon(Icons.restaurant_rounded, color: Color(0xFFEA580C), size: 32),
+      ),
+    );
   }
 
   // 3c. Produk Paling Laris MaiMart (Toko & Kebutuhan)
