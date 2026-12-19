@@ -167,11 +167,20 @@ class _JastipKulinerDetailViewState extends State<JastipKulinerDetailView> {
 
     final placeName = (_place['name'] ?? 'Warung Jastip Kuliner').toString();
     final openWarning = (_place['open_warning'] ?? '').toString().trim();
+    final contactPhone = (_place['contact_phone'] ?? '').toString().trim();
+    final noteParts = <String>['Jastip Kuliner: $placeName'];
+    if (contactPhone.isNotEmpty) {
+      noteParts.add('HP Warung: $contactPhone');
+    }
+    if (openWarning.isNotEmpty) {
+      noteParts.add('Mohon cek warung masih buka sebelum beli');
+    }
 
     Get.toNamed('/titip', arguments: {
       'jastip_kuliner': {
         'place_id': widget.placeId,
         'place_name': placeName,
+        'contact_phone': contactPhone,
         'pickup_address': '$placeName — ${(_place['address'] ?? '').toString()}',
         'pickup_lat': double.tryParse((_place['latitude'] ?? 0).toString()) ?? 0.0,
         'pickup_lng': double.tryParse((_place['longitude'] ?? 0).toString()) ?? 0.0,
@@ -179,9 +188,7 @@ class _JastipKulinerDetailViewState extends State<JastipKulinerDetailView> {
         'titip_item_price': _estimatedTotal.toDouble(),
         'has_unknown_price': _hasUnknownPriceSelected || _estimatedTotal <= 0,
         'open_warning': openWarning,
-        'notes': openWarning.isNotEmpty
-            ? 'Jastip Kuliner: $placeName (Mohon cek warung masih buka sebelum beli)'
-            : 'Jastip Kuliner: $placeName',
+        'notes': noteParts.join(' • '),
       },
     });
   }

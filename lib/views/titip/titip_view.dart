@@ -1214,6 +1214,29 @@ class _TitipViewState extends State<TitipView> {
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               ),
             ),
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFFBEB),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFFFCD34D)),
+              ),
+              child: const Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.info_outline_rounded, size: 15, color: Color(0xFFB45309)),
+                  SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Ongkir awal adalah tarif dasar. Untuk pembayaran COD, ongkir final otomatis menyesuaikan jarak toko asli & bila driver menerima dari jarak > 2 KM.',
+                      style: TextStyle(fontSize: 11, color: Color(0xFF92400E), height: 1.3),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ],
           const SizedBox(height: 14),
           // Tombol Konfirmasi Toko & Fast Checkout (jika GPS pengantaran sudah siap)
