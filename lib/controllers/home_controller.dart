@@ -21,6 +21,7 @@ class HomeController extends GetxController {
   var latestMenus = [].obs;
   var recommendedNearbyMenus = [].obs;
   var jastipKulinerPlaces = <Map<String, dynamic>>[].obs;
+  var jastipKulinerMenus = <Map<String, dynamic>>[].obs;
   var jastipKulinerRadiusKm = 4.0.obs;
   var jastipKulinerEnabled = false.obs;
   var lastUserLat = 0.0.obs;
@@ -208,34 +209,72 @@ class HomeController extends GetxController {
         recommendedNearbyMenus.clear();
       }
 
-      // 7b. Ambil Warung Jastip Kuliner (Pesan Makan/Minum Instant) dalam radius kunci Admin
+      // 7b. Ambil Menu Jastip Kuliner Langsung (dalam radius kunci Admin)
       try {
-        String jkQuery = '?kuliner_only=1';
+        String jkQuery = '';
         if (gpsLat != null && gpsLng != null && gpsLat != 0 && gpsLng != 0) {
-          jkQuery = '?kuliner_only=1&lat=$gpsLat&lng=$gpsLng';
+          jkQuery = '?lat=$gpsLat&lng=$gpsLng';
         }
-        final jkRes = await ApiClient.get('/user/titip/places$jkQuery');
-        if (jkRes.statusCode == 200) {
-          final jkBody = json.decode(jkRes.body);
+        final jkMenuRes = await ApiClient.get('/user/titip/kuliner-menus$jkQuery');
+        if (jkMenuRes.statusCode == 200) {
+          final jkBody = json.decode(jkMenuRes.body);
           if (jkBody['meta'] is Map) {
             jastipKulinerEnabled.value = jkBody['meta']['enabled'] == true;
             jastipKulinerRadiusKm.value = double.tryParse((jkBody['meta']['radius_km'] ?? 4.0).toString()) ?? 4.0;
           }
           final rawList = jkBody['data'];
           if (rawList is List) {
-            jastipKulinerPlaces.value = rawList
+            jastipKulinerMenus.value = rawList
                 .whereType<Map>()
-                .where((e) => e['is_jastip_kuliner'] == true)
                 .map((e) => Map<String, dynamic>.from(e))
                 .toList();
           } else {
-            jastipKulinerPlaces.clear();
+            jastipKulinerMenus.clear();
           }
         } else {
-          jastipKulinerPlaces.clear();
+          // Fallback aman bila endpoint baru belum di-deploy di server
+          final fallbackRes = await ApiClient.get('/user/titip/places?kuliner_only=1${jkQuery.isNotEmpty ? '&${jkQuery.substring(1)}' : ''}');
+          if (fallbackRes.statusCode == 200) {
+            final fBody = json.decode(fallbackRes.body);
+            if (fBody['meta'] is Map) {
+              jastipKulinerEnabled.value = fBody['meta']['enabled'] == true;
+              jastipKulinerRadiusKm.value = double.tryParse((fBody['meta']['radius_km'] ?? 4.0).toString()) ?? 4.0;
+            }
+            final fList = fBody['data'];
+            if (fList is List) {
+              jastipKulinerMenus.value = fList
+                  .whereType<Map>()
+                  .where((e) => e['is_jastip_kuliner'] == true)
+                  .map((e) => {
+                        'id': 0,
+                        'name': e['name'],
+                        'price': 0,
+                        'price_type': 'unknown',
+                        'price_label': 'Order manual',
+                        'photo_url': e['photo_url'] ?? '',
+                        'is_manual_place': true,
+                        'place_id': e['id'],
+                        'place_name': e['name'],
+                        'place_address': e['address'] ?? '',
+                        'contact_phone': e['contact_phone'] ?? '',
+                        'latitude': e['latitude'] ?? 0,
+                        'longitude': e['longitude'] ?? 0,
+                        'distance_km': e['distance_km'],
+                        'open_time': e['open_time'] ?? '08:00',
+                        'close_time': e['close_time'] ?? '22:00',
+                        'is_likely_open': e['is_likely_open'] ?? true,
+                        'open_warning': e['open_warning'] ?? '',
+                      })
+                  .toList();
+            } else {
+              jastipKulinerMenus.clear();
+            }
+          } else {
+            jastipKulinerMenus.clear();
+          }
         }
       } catch (_) {
-        jastipKulinerPlaces.clear();
+        jastipKulinerMenus.clear();
       }
 
       // 8. Cek Status Layanan Mai School (Antar Jemput Anak)

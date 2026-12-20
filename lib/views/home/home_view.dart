@@ -2048,11 +2048,11 @@ class HomeView extends StatelessWidget {
     });
   }
 
-  // 3b-2. Jastip Kuliner (Pesan Makan/Minum Instant — Dibelikan Langsung oleh Driver)
+  // 3b-2. Jastip Kuliner (Pesan Makan/Minum Instant — Langsung Tampil Menu)
   Widget _buildJastipKulinerSection() {
     return Obx(() {
-      final places = homeController.jastipKulinerPlaces;
-      if (places.isEmpty) return const SizedBox.shrink();
+      final items = homeController.jastipKulinerMenus;
+      if (items.isEmpty) return const SizedBox.shrink();
 
       final radiusText = homeController.jastipKulinerRadiusKm.value
           .toStringAsFixed(homeController.jastipKulinerRadiusKm.value % 1 == 0 ? 0 : 1);
@@ -2096,42 +2096,104 @@ class HomeView extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             SizedBox(
-              height: 204,
+              height: 220,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
-                itemCount: places.length,
+                itemCount: items.length,
                 separatorBuilder: (context, index) => const SizedBox(width: 12),
                 itemBuilder: (ctx, idx) {
-                  final p = places[idx];
-                  final int placeId = int.tryParse((p['id'] ?? 0).toString()) ?? 0;
-                  final String name = (p['name'] ?? 'Warung').toString();
-                  final String photoUrl = (p['photo_url'] ?? '').toString();
-                  final int menuCount = int.tryParse((p['menu_count'] ?? 0).toString()) ?? 0;
-                  final bool isLikelyOpen = p['is_likely_open'] != false;
-                  final double? distKm = p['distance_km'] != null
-                      ? double.tryParse(p['distance_km'].toString())
+                  final item = items[idx];
+                  final bool isManual = item['is_manual_place'] == true;
+                  final int menuId = int.tryParse((item['id'] ?? 0).toString()) ?? 0;
+                  final int placeId = int.tryParse((item['place_id'] ?? 0).toString()) ?? 0;
+                  final String menuName = (item['name'] ?? 'Menu').toString();
+                  final String placeName = (item['place_name'] ?? 'Warung').toString();
+                  final String photoUrl = (item['photo_url'] ?? '').toString();
+                  final String priceType = (item['price_type'] ?? 'estimate').toString();
+                  final int price = int.tryParse((item['price'] ?? 0).toString()) ?? 0;
+                  final String priceLabel = isManual
+                      ? 'Order manual'
+                      : (priceType == 'unknown' || price <= 0
+                          ? 'Cek struk'
+                          : (priceType == 'fixed'
+                              ? Formatter.currency(price)
+                              : 'Est. ${Formatter.currency(price)}'));
+                  final bool isLikelyOpen = item['is_likely_open'] != false;
+                  final String openWarning = (item['open_warning'] ?? '').toString().trim();
+                  final String contactPhone = (item['contact_phone'] ?? '').toString().trim();
+                  final double? distKm = item['distance_km'] != null
+                      ? double.tryParse(item['distance_km'].toString())
                       : null;
 
+                  final Map<String, dynamic> placeSnapshot = {
+                    'id': placeId,
+                    'name': placeName,
+                    'address': (item['place_address'] ?? '').toString(),
+                    'contact_phone': contactPhone,
+                    'latitude': item['latitude'] ?? 0,
+                    'longitude': item['longitude'] ?? 0,
+                    'photo_url': photoUrl,
+                    'distance_km': distKm,
+                    'open_time': (item['open_time'] ?? '08:00').toString(),
+                    'close_time': (item['close_time'] ?? '22:00').toString(),
+                    'is_likely_open': isLikelyOpen,
+                    'open_warning': openWarning,
+                  };
+
+                  void openDetail() {
+                    Get.to(() => JastipKulinerDetailView(
+                          placeId: placeId,
+                          initialPlace: placeSnapshot,
+                          initialMenuId: (!isManual && menuId > 0) ? menuId : null,
+                          userLat: homeController.lastUserLat.value,
+                          userLng: homeController.lastUserLng.value,
+                        ));
+                  }
+
+                  void quickOrder() {
+                    if (isManual) {
+                      openDetail();
+                      return;
+                    }
+                    final descLine = (priceType == 'unknown' || price <= 0)
+                        ? '1x $menuName (Harga belum diketahui)'
+                        : (priceType == 'fixed'
+                            ? '1x $menuName (${Formatter.currency(price)})'
+                            : '1x $menuName (Est. ${Formatter.currency(price)})');
+                    final noteParts = <String>['Jastip Kuliner: $placeName'];
+                    if (contactPhone.isNotEmpty) noteParts.add('HP Warung: $contactPhone');
+                    if (openWarning.isNotEmpty) noteParts.add('Mohon cek warung masih buka sebelum beli');
+
+                    Get.toNamed('/titip', arguments: {
+                      'jastip_kuliner': {
+                        'place_id': placeId,
+                        'place_name': placeName,
+                        'contact_phone': contactPhone,
+                        'pickup_address': '$placeName — ${(item['place_address'] ?? '').toString()}',
+                        'pickup_lat': double.tryParse((item['latitude'] ?? 0).toString()) ?? 0.0,
+                        'pickup_lng': double.tryParse((item['longitude'] ?? 0).toString()) ?? 0.0,
+                        'item_description': descLine,
+                        'titip_item_price': priceType == 'unknown' ? 0.0 : price.toDouble(),
+                        'has_unknown_price': priceType == 'unknown' || price <= 0,
+                        'open_warning': openWarning,
+                        'notes': noteParts.join(' • '),
+                      },
+                    });
+                  }
+
                   return InkWell(
-                    onTap: () {
-                      Get.to(() => JastipKulinerDetailView(
-                            placeId: placeId,
-                            initialPlace: p,
-                            userLat: homeController.lastUserLat.value,
-                            userLng: homeController.lastUserLng.value,
-                          ));
-                    },
+                    onTap: openDetail,
                     borderRadius: BorderRadius.circular(14),
                     child: Container(
-                      width: 162,
+                      width: 168,
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(color: Colors.grey.shade200),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.04),
-                            blurRadius: 6,
+                            color: Colors.black.withValues(alpha: 0.05),
+                            blurRadius: 8,
                             offset: const Offset(0, 2),
                           ),
                         ],
@@ -2146,8 +2208,8 @@ class HomeView extends StatelessWidget {
                                 child: photoUrl.isNotEmpty
                                     ? Image.network(
                                         photoUrl,
-                                        width: 162,
-                                        height: 98,
+                                        width: 168,
+                                        height: 102,
                                         fit: BoxFit.cover,
                                         errorBuilder: (context, error, stackTrace) => _buildJastipCardPlaceholder(),
                                       )
@@ -2165,47 +2227,84 @@ class HomeView extends StatelessWidget {
                                     ),
                                     child: Text(
                                       '${distKm.toStringAsFixed(1)} KM',
-                                      style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                                      style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.bold),
                                     ),
                                   ),
                                 ),
+                              Positioned(
+                                top: 8,
+                                right: 8,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: isLikelyOpen ? const Color(0xFF16A34A) : const Color(0xFFD97706),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    isLikelyOpen ? 'Buka' : 'Cek',
+                                    style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.bold),
+                                  ),
+                                ),
+                              ),
                             ],
                           ),
                           Expanded(
                             child: Padding(
-                              padding: const EdgeInsets.all(9),
+                              padding: const EdgeInsets.fromLTRB(9, 8, 9, 8),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
                                   Text(
-                                    name,
+                                    menuName,
                                     style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppTheme.textMain),
-                                    maxLines: 2,
+                                    maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
+                                  const SizedBox(height: 3),
                                   Row(
                                     children: [
+                                      Icon(Icons.storefront_rounded, size: 12, color: Colors.grey.shade500),
+                                      const SizedBox(width: 3),
                                       Expanded(
                                         child: Text(
-                                          menuCount > 0 ? '$menuCount Menu' : 'Order manual',
-                                          style: TextStyle(fontSize: 10.5, color: Colors.grey.shade600, fontWeight: FontWeight.w600),
+                                          isManual ? 'Tulis pesanan manual' : placeName,
+                                          style: TextStyle(fontSize: 10.5, color: Colors.grey.shade600, fontWeight: FontWeight.w500),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: isLikelyOpen ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7),
-                                          borderRadius: BorderRadius.circular(5),
-                                        ),
+                                    ],
+                                  ),
+                                  const Spacer(),
+                                  Row(
+                                    children: [
+                                      Expanded(
                                         child: Text(
-                                          isLikelyOpen ? 'Buka' : 'Cek',
+                                          priceLabel,
                                           style: TextStyle(
-                                            fontSize: 9.5,
+                                            fontSize: 11,
                                             fontWeight: FontWeight.bold,
-                                            color: isLikelyOpen ? const Color(0xFF166534) : const Color(0xFF92400E),
+                                            color: isManual
+                                                ? Colors.grey.shade700
+                                                : (priceType == 'fixed' ? const Color(0xFF15803D) : const Color(0xFFC2410C)),
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      InkWell(
+                                        onTap: quickOrder,
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFEA580C),
+                                            borderRadius: BorderRadius.circular(8),
+                                          ),
+                                          child: const Text(
+                                            'Pesan',
+                                            style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
                                           ),
                                         ),
                                       ),
@@ -2230,8 +2329,8 @@ class HomeView extends StatelessWidget {
 
   Widget _buildJastipCardPlaceholder() {
     return Container(
-      width: 162,
-      height: 98,
+      width: 168,
+      height: 102,
       color: const Color(0xFFFFEDD5),
       child: const Center(
         child: Icon(Icons.restaurant_rounded, color: Color(0xFFEA580C), size: 32),

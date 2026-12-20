@@ -10,6 +10,7 @@ class JastipKulinerDetailView extends StatefulWidget {
   final Map<String, dynamic>? initialPlace;
   final double? userLat;
   final double? userLng;
+  final int? initialMenuId;
 
   const JastipKulinerDetailView({
     super.key,
@@ -17,6 +18,7 @@ class JastipKulinerDetailView extends StatefulWidget {
     this.initialPlace,
     this.userLat,
     this.userLng,
+    this.initialMenuId,
   });
 
   @override
@@ -36,6 +38,9 @@ class _JastipKulinerDetailViewState extends State<JastipKulinerDetailView> {
     super.initState();
     if (widget.initialPlace != null) {
       _place = Map<String, dynamic>.from(widget.initialPlace!);
+    }
+    if (widget.initialMenuId != null && widget.initialMenuId! > 0) {
+      _qtyMap[widget.initialMenuId!] = 1;
     }
     _fetchMenus();
   }
