@@ -50,11 +50,11 @@ class HomeView extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _buildJastipKulinerSection(),
                         _buildAccountCards(),
                         const SizedBox(height: 18),
                         _buildServiceGrid(),
                         const SizedBox(height: 24),
+                        _buildJastipKulinerSection(),
                         _buildNearbyFoodMenuSection(),
                         const SizedBox(height: 24),
                         _buildNewMenusSection(),
@@ -2058,7 +2058,7 @@ class HomeView extends StatelessWidget {
           .toStringAsFixed(homeController.jastipKulinerRadiusKm.value % 1 == 0 ? 0 : 1);
 
       return Padding(
-        padding: const EdgeInsets.only(bottom: 18),
+        padding: const EdgeInsets.only(bottom: 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
